@@ -1,386 +1,745 @@
 
+import os
+import json
+import sqlite3
+from datetime import datetime, timezone
+
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 
+from core.live_incident_engine import LiveIncidentEngine
 from core.orchestrator import SentinelOrchestrator
-import os
-import sqlite3
-import pandas as pd
-import streamlit as st
+from core.approval_manager import ApprovalManager
+from core.action_executor import ActionExecutor
 
-# Shared employee application database
-DB_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "mobile_app",
-    "sentinel.db"
-)
 
-st.header("🛡️ SentinelAI Employee Monitoring")
-
-if st.button("Refresh Monitoring Data"):
-    st.rerun()
-
-if os.path.exists(DB_PATH):
-
-    db = sqlite3.connect(DB_PATH)
-
-    st.subheader("Active Employee Sessions")
-
-    sessions = pd.read_sql_query("""
-        SELECT
-            users.username AS Employee,
-            sessions.login_time AS Login_Time,
-            sessions.user_agent AS Device,
-            sessions.active AS Active
-        FROM sessions
-        JOIN users ON users.id = sessions.user_id
-        ORDER BY sessions.login_time DESC
-    """, db)
-
-    st.dataframe(sessions, use_container_width=True)
-
-    st.subheader("Security Events")
-
-    events = pd.read_sql_query("""
-        SELECT
-            username AS Employee,
-            activity AS Activity,
-            risk AS Risk,
-            details AS Details,
-            timestamp AS Time,
-            status AS Status
-        FROM events
-        ORDER BY id DESC
-        LIMIT 100
-    """, db)
-
-    st.dataframe(events, use_container_width=True)
-
-    st.subheader("Threat Overview")
-
-    if not events.empty:
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric("Total Events", len(events))
-        col2.metric(
-            "High Risk Events",
-            int((events["Risk"] >= 70).sum())
-        )
-        col3.metric(
-            "Employees",
-            events["Employee"].nunique()
-        )
-
-    db.close()
-
-else:
-    st.warning("Employee database not found.")
+# ==========================================
+# CONFIGURATION
+# ==========================================
 
 st.set_page_config(
-    page_title="SentinelAI",
+    page_title="SentinelAI SOC",
     page_icon="🛡️",
     layout="wide"
 )
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
+
 st.title("🛡️ SentinelAI")
-st.caption("Multi-Agent Cybersecurity Threat Detection & Investigation")
+st.caption("AI-Powered Cybersecurity Operations Centre")
 
-st.warning(
-    "DEMO MODE: Using synthetic security events. "
-    "No live network is being monitored."
-)
+if st.button("🔄 Refresh Dashboard"):
+    st.rerun()
 
-# -------------------------
-# DATA INGESTION
-# -------------------------
+# ==========================================
+# SECURITY MODULES
+# ==========================================
 
-st.sidebar.header("Security Data")
-
-uploaded_file = st.sidebar.file_uploader(
-    "Upload security events CSV",
-    type=["csv"]
-)
-
-if uploaded_file:
-    data = pd.read_csv(uploaded_file)
-    source = "Uploaded CSV"
-else:
-    data = pd.read_csv("data/security_events.csv")
-    source = "Synthetic Demo Dataset"
-
-st.sidebar.success(source)
-st.sidebar.write(f"Records loaded: {len(data)}")
-
-# -------------------------
-# RUN ANALYSIS
-# -------------------------
-
-st.header("Threat Detection")
-
-if st.button("Run Security Analysis", type="primary"):
-
-    with st.spinner("Agents are investigating security events..."):
-
-        system = SentinelOrchestrator()
-        results = system.run(data)
-
-        st.session_state["results"] = results
-
-    st.success("Investigation completed!")
-
-# -------------------------
-# DISPLAY DASHBOARD
-# -------------------------
-
-if "results" not in st.session_state:
-    st.info("Run security analysis to view detected threats.")
-    st.stop()
-
-results = st.session_state["results"]
-
-total = len(results)
-critical = len(results[results["severity"] == "CRITICAL"])
-high = len(results[results["severity"] == "HIGH"])
-medium = len(results[results["severity"] == "MEDIUM"])
-low = len(results[results["severity"] == "LOW"])
-
-st.divider()
-st.header("Security Overview")
-
-c1, c2, c3, c4 = st.columns(4)
-
-c1.metric("Events Analyzed", len(data))
-c2.metric("Threats Detected", total)
-c3.metric("Critical Threats", critical)
-c4.metric("High Threats", high)
-
-# -------------------------
-# SEVERITY CHART
-# -------------------------
-
-st.divider()
-st.subheader("Threat Distribution")
-
-severity_data = (
-    results["severity"]
-    .value_counts()
-    .rename_axis("Severity")
-    .reset_index(name="Count")
-)
-
-fig = px.pie(
-    severity_data,
-    names="Severity",
-    values="Count",
-    hole=0.45
-)
-
-st.plotly_chart(fig, use_container_width=True)
-
-# -------------------------
-# INCIDENT TABLE
-# -------------------------
-
-st.divider()
-st.subheader("Detected Incidents")
-
-display_data = results.copy()
-display_data.insert(
-    0,
-    "Incident ID",
-    ["INC-" + str(i + 1).zfill(4) for i in range(total)]
-)
-
-display_data = display_data.rename(columns={
-    "failed_logins": "Failed Logins",
-    "login_hour": "Login Hour",
-    "unique_ips": "Unique IPs",
-    "bytes_sent": "Bytes Sent",
-    "connections": "Connections",
-    "risk_score": "Risk Score",
-    "severity": "Severity",
-    "findings": "Investigation Evidence"
-})
-
-st.dataframe(
-    display_data[
-        [
-            "Incident ID",
-            "Severity",
-            "Risk Score",
-            "Failed Logins",
-            "Login Hour",
-            "Unique IPs"
-        ]
-    ],
-    use_container_width=True,
-    hide_index=True
-)
-
-
-# -------------------------
-# INCIDENT INVESTIGATION
-# -------------------------
-
-st.divider()
-st.header("Incident Investigation")
-
-# Generate unique incident IDs
-incident_ids = [
-    f"INC-{i + 1:04d}"
-    for i in range(len(results))
+MODULES = [
+    ("Identity & Employee Security", "LIVE"),
+    ("Financial Access Security", "SIMULATION READY"),
+    ("Data Centre Security", "SIMULATION READY"),
+    ("Network Intelligence", "SIMULATION READY"),
+    ("Endpoint & Device Security", "SIMULATION READY"),
+    ("Cloud Security", "SIMULATION READY"),
+    ("Application & API Security", "SIMULATION READY"),
+    ("Data Loss & Insider Threats", "SIMULATION READY")
 ]
 
-# Select an incident
-selected_id = st.selectbox(
-    "Choose an incident to investigate",
-    options=incident_ids,
-    index=0,
-    key="incident_selector"
-)
+SIMULATIONS = {
+    "Brute Force Login": (
+        "Identity & Employee Security",
+        "FAILED_LOGIN",
+        75,
+        "SIMULATED | Repeated failed login attempts from multiple sources"
+    ),
+    "New Device Account Compromise": (
+        "Identity & Employee Security",
+        "NEW_DEVICE",
+        65,
+        "SIMULATED | Account accessed using an unrecognized device"
+    ),
+    "Suspicious Financial Access": (
+        "Financial Access Security",
+        "SUSPICIOUS_FINANCIAL_ACCESS",
+        85,
+        "SIMULATED | Unusual financial system access detected"
+    ),
+    "Unauthorized Server Access": (
+        "Data Centre Security",
+        "UNAUTHORIZED_SERVER_ACCESS",
+        90,
+        "SIMULATED | Unauthorized server administrator access"
+    ),
+    "Network Port Scanning": (
+        "Network Intelligence",
+        "PORT_SCAN",
+        75,
+        "SIMULATED | Multiple unusual network connection attempts"
+    ),
+    "Suspicious Process Execution": (
+        "Endpoint & Device Security",
+        "SUSPICIOUS_PROCESS",
+        85,
+        "SIMULATED | Suspicious process execution detected"
+    ),
+    "Cloud Account Anomaly": (
+        "Cloud Security",
+        "CLOUD_ACCOUNT_ANOMALY",
+        80,
+        "SIMULATED | Unusual cloud account activity"
+    ),
+    "API Abuse": (
+        "Application & API Security",
+        "API_ABUSE",
+        75,
+        "SIMULATED | Abnormal API request activity"
+    ),
+    "Bulk Data Transfer": (
+        "Data Loss & Insider Threats",
+        "BULK_DATA_TRANSFER",
+        90,
+        "SIMULATED | Unusual bulk data transfer detected"
+    )
+}
 
-# Get selected incident
-selected_position = int(selected_id.split("-")[1]) - 1
 
-incident = results.iloc[selected_position]
+# ==========================================
+# DATABASE FUNCTIONS
+# ==========================================
 
-severity = incident["severity"]
-risk = incident["risk_score"]
+def get_data(query):
 
-st.subheader(selected_id)
+    with sqlite3.connect(DB_PATH) as conn:
+        return pd.read_sql_query(query, conn)
 
-st.write(
-    f"**Severity:** {severity} | "
-    f"**Risk Score:** {risk}/100"
-)
-st.write(
-    f"**Severity:** {severity} | "
-    f"**Risk Score:** {risk}/100"
-)
 
-# SentinelAI Investigation Report
-st.subheader("🤖 SentinelAI Investigation Report")
+def get_incidents():
 
-st.write("**Incident Summary**")
-st.write(incident["incident_summary"])
+    query = """
+        SELECT
+            i.id AS Incident_ID,
+            i.source_event_id AS Event_ID,
+            i.username AS Account,
+            i.activity AS Activity,
+            i.risk_score AS Risk,
+            i.severity AS Severity,
+            i.findings AS Findings,
+            i.summary AS Summary,
+            i.recommendations AS Recommendations,
+            i.status AS Status,
+            i.created_at AS Created,
+            e.details AS Evidence,
+            e.timestamp AS Event_Time,
 
-st.write("**Risk Assessment**")
-st.write(incident["risk_assessment"])
+            CASE
+                WHEN e.details LIKE 'SIMULATED |%'
+                THEN 'SIMULATED'
+                ELSE 'LIVE'
+            END AS Source
 
-st.write("**Recommended Actions**")
+        FROM incidents i
 
-recommendations = incident["recommendations"].split(" | ")
+        LEFT JOIN events e
+            ON i.source_event_id = e.id
 
-for i, recommendation in enumerate(recommendations, 1):
-    st.write(f"{i}. {recommendation}")
+        WHERE i.activity NOT IN (
+            'EMPLOYEE_REGISTERED',
+            'LOGOUT'
+        )
 
-st.info(f"Status: {incident['status']}")
+        ORDER BY i.id DESC
+    """
 
-# Plain-English explanation
-st.markdown("### What happened?")
+    return get_data(query)
 
-st.write(
-    "SentinelAI identified unusual security activity "
-    "that requires analyst attention."
-)
 
-# Investigation evidence
-st.markdown("### Why was this flagged?")
+# ==========================================
+# HEADER / DATABASE CHECK
+# ==========================================
 
-findings = incident["findings"].split("; ")
+if not os.path.exists(DB_PATH):
 
-for finding in findings:
-    st.write("🔎", finding)
+    st.error("Employee security database not found.")
+    st.stop()
 
-# Event details
-st.markdown("### Event details")
+engine = LiveIncidentEngine()
 
-a, b, c = st.columns(3)
+# Automatically process any new events
+engine.process_events()
 
-a.metric("Failed Logins", int(incident["failed_logins"]))
-b.metric("Unique IPs", int(incident["unique_ips"]))
-c.metric("Connections", int(incident["connections"]))
+incidents = get_incidents()
 
-st.write(
-    f"Login activity occurred around "
-    f"{int(incident['login_hour']):02d}:00."
-)
+events = get_data("""
+    SELECT
+        id,
+        username,
+        activity,
+        risk,
+        details,
+        timestamp,
+        status
+    FROM events
+    ORDER BY id DESC
+    LIMIT 100
+""")
 
-st.write(
-    f"Approximately {incident['bytes_sent']:,.0f} bytes "
-    "of data were sent."
-)
+sessions = get_data("""
+    SELECT
+        users.username AS Employee,
+        sessions.device_id AS Device_ID,
+        sessions.user_agent AS Device,
+        sessions.login_time AS Login_Time,
+        sessions.active AS Active
+    FROM sessions
+    JOIN users ON users.id = sessions.user_id
+    ORDER BY sessions.login_time DESC
+""")
 
-# Analyst recommendations
-st.markdown("### Recommended analyst actions")
 
-st.write("1. Review the affected account and authentication logs.")
-st.write("2. Verify whether the login activity was authorized.")
-st.write("3. Examine the involved IP addresses.")
-st.write("4. Review outbound network traffic.")
-st.write("5. Escalate if suspicious activity is confirmed.")
+# ==========================================
+# NAVIGATION
+# ==========================================
 
-st.warning(
-    "Recommendations only. No automatic blocking is performed."
-)
+overview_tab, modules_tab, incidents_tab, simulation_tab, reports_tab, ai_tab = st.tabs([
+    "📊 Overview",
+    "🛡️ Security Modules",
+    "🚨 Incident Centre",
+    "⚡ Simulation Lab",
+    "📁 Reports",
+    "🧠 AI Dataset Lab"
+])
 
-# Plain-English explanation
-st.markdown("### What happened?")
 
-st.write(
-    "SentinelAI identified unusual security activity "
-    "that requires analyst attention."
-)
+# ==========================================
+# 1. OVERVIEW
+# ==========================================
 
-st.markdown("### Why was this flagged?")
+with overview_tab:
 
-findings = incident["findings"].split("; ")
+    st.header("Security Overview")
 
-for finding in findings:
-    st.write("🔎", finding)
+    total = len(incidents)
 
-st.markdown("### Event details")
+    critical = (
+        int((incidents["Severity"] == "CRITICAL").sum())
+        if total else 0
+    )
 
-a, b, c = st.columns(3)
+    high = (
+        int((incidents["Severity"] == "HIGH").sum())
+        if total else 0
+    )
 
-a.metric("Failed Logins", int(incident["failed_logins"]))
-b.metric("Unique IPs", int(incident["unique_ips"]))
-c.metric("Connections", int(incident["connections"]))
+    active_sessions = (
+        int((sessions["Active"] == 1).sum())
+        if not sessions.empty else 0
+    )
 
-st.write(
-    f"Login activity occurred around "
-    f"{int(incident['login_hour']):02d}:00."
-)
+    live_count = (
+        int((incidents["Source"] == "LIVE").sum())
+        if total else 0
+    )
 
-st.write(
-    f"Approximately {incident['bytes_sent']:,.0f} bytes "
-    "of data were sent."
-)
+    simulated_count = (
+        int((incidents["Source"] == "SIMULATED").sum())
+        if total else 0
+    )
 
-# Recommendations
-st.markdown("### Recommended analyst actions")
+    c1, c2, c3, c4 = st.columns(4)
 
-st.write("1. Review the affected account and authentication logs.")
-st.write("2. Verify whether the login activity was authorized.")
-st.write("3. Examine the involved IP addresses.")
-st.write("4. Review outbound network traffic.")
-st.write("5. Escalate the incident if suspicious activity is confirmed.")
+    c1.metric("Total Incidents", total)
+    c2.metric("Critical Incidents", critical)
+    c3.metric("High Risk Incidents", high)
+    c4.metric("Active Sessions", active_sessions)
 
-st.warning(
-    "These are recommendations only. SentinelAI does not "
-    "automatically block accounts or network traffic."
-)
+    st.divider()
 
-# -------------------------
-# EXPORT
-# -------------------------
+    c1, c2 = st.columns(2)
 
-st.divider()
+    c1.metric("Live Incidents", live_count)
+    c2.metric("Simulated Incidents", simulated_count)
 
-st.download_button(
-    "Download Investigation Report",
-    results.to_csv(index=False),
-    file_name="sentinelai_report.csv",
-    mime="text/csv"
-)
+    st.subheader("Incident Severity Distribution")
+
+    if total:
+
+        chart = incidents["Severity"].value_counts().reset_index()
+        chart.columns = ["Severity", "Count"]
+
+        fig = px.pie(
+            chart,
+            names="Severity",
+            values="Count",
+            hole=0.45
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    else:
+        st.info("No security incidents recorded yet.")
+
+    st.divider()
+
+    st.subheader("Recent Security Events")
+
+    st.dataframe(
+        events.head(15),
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.subheader("Active Employee Sessions")
+
+    st.dataframe(
+        sessions,
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# ==========================================
+# 2. SECURITY MODULES
+# ==========================================
+
+with modules_tab:
+
+    st.header("Security Monitoring Modules")
+
+    st.caption("Eight monitoring domains connected to the central SentinelAI platform.")
+
+    for i in range(0, len(MODULES), 2):
+
+        cols = st.columns(2)
+
+        for j in range(2):
+
+            name, status = MODULES[i + j]
+
+            with cols[j]:
+
+                st.markdown(f"### {i + j + 1}. {name}")
+
+                if status == "LIVE":
+                    st.success("LIVE MONITORING")
+                else:
+                    st.info("SIMULATION READY")
+
+                st.caption(
+                    "Events are processed through the central "
+                    "incident engine."
+                )
+
+    st.warning(
+        "Only Identity & Employee Security currently has a "
+        "real application event source. Other modules require "
+        "their respective telemetry integrations."
+    )
+
+
+# ==========================================
+# 3. INCIDENT CENTRE
+# ==========================================
+
+with incidents_tab:
+
+    st.header("AI Incident Centre")
+
+    if incidents.empty:
+
+        st.info("No security incidents available.")
+
+    else:
+
+        st.dataframe(
+            incidents[
+                [
+                    "Incident_ID",
+                    "Event_ID",
+                    "Account",
+                    "Activity",
+                    "Risk",
+                    "Severity",
+                    "Source",
+                    "Status"
+                ]
+            ],
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.divider()
+
+        selected_id = st.selectbox(
+            "Select incident",
+            incidents["Incident_ID"].tolist()
+        )
+
+        incident = incidents[
+            incidents["Incident_ID"] == selected_id
+        ].iloc[0]
+
+        st.subheader(f"Incident #{selected_id}")
+
+        c1, c2, c3 = st.columns(3)
+
+        c1.metric("Risk Score", f"{incident['Risk']}/100")
+        c2.metric("Severity", incident["Severity"])
+        c3.metric("Source", incident["Source"])
+
+        st.markdown("### Incident Summary")
+        st.write(incident["Summary"])
+
+        st.markdown("### Investigation Findings")
+
+        findings = json.loads(incident["Findings"])
+
+        for finding in findings:
+            st.write("🔎", finding)
+
+        st.markdown("### Event Evidence")
+        st.write(incident["Evidence"])
+
+        st.markdown("### Recommended Actions")
+
+        recommendations = json.loads(
+            incident["Recommendations"]
+        )
+
+        for recommendation in recommendations:
+            st.write("•", recommendation)
+        
+        # HUMAN APPROVAL CENTRE
+
+        st.divider()
+        st.markdown("### Human Approval Centre")
+
+        approval_manager = ApprovalManager()
+        action_executor = ActionExecutor()
+
+        approval_requests = approval_manager.get_for_incident(
+            int(selected_id)
+        )
+
+        if not approval_requests:
+
+            st.info(
+                "No automated response action proposed for this incident."
+            )
+
+        for approval in approval_requests:
+
+            st.markdown(
+                f"**Action:** {approval['action_type']}"
+            )
+
+            st.write(
+                "**Target account:**",
+                approval["target_username"]
+            )
+
+            st.write(
+                "**Reason:**",
+                approval["reason"]
+            )
+
+            st.write(
+                "**Approval status:**",
+                approval["status"]
+            )
+
+            if approval["status"] == "PENDING":
+
+                st.warning(
+                    "This action requires your authorization."
+                )
+
+                yes_col, no_col = st.columns(2)
+
+                with yes_col:
+
+                    if st.button(
+                        "YES - Approve and Execute",
+                        key=f"approve_{approval['id']}",
+                        type="primary",
+                        use_container_width=True
+                    ):
+
+                        approved = approval_manager.decide(
+                            approval["id"],
+                            approved=True
+                        )
+
+                        if approved:
+
+                            result = action_executor.execute(
+                                approval["id"]
+                            )
+
+                            if result["success"]:
+                                st.success(result["message"])
+                            else:
+                                st.error(result["message"])
+
+                        else:
+                            st.warning(
+                                "This request has already been decided."
+                            )
+
+                with no_col:
+
+                    if st.button(
+                        "NO - Reject",
+                        key=f"reject_{approval['id']}",
+                        use_container_width=True
+                    ):
+
+                        rejected = approval_manager.decide(
+                            approval["id"],
+                            approved=False
+                        )
+
+                        if rejected:
+                            st.info("Response action rejected.")
+                        else:
+                            st.warning(
+                                "This request has already been decided."
+                            )
+
+            elif approval["status"] in (
+                "EXECUTED",
+                "REJECTED",
+                "FAILED"
+            ):
+
+                st.info(
+                    f"Final result: {approval['status']}"
+                )
+
+                if approval["result"]:
+                    st.write(approval["result"])
+
+            st.divider()
+    
+
+        st.info(
+            "Status: " + str(incident["Status"])
+        )
+
+        st.caption(
+            f"Original event ID: {incident['Event_ID']} | "
+            f"Event time: {incident['Event_Time']}"
+        )
+
+
+# ==========================================
+# 4. SIMULATION LAB
+# ==========================================
+
+with simulation_tab:
+
+    st.header("⚡ SentinelAI Simulation Lab")
+
+    st.write(
+        "Generate controlled security scenarios and observe "
+        "how SentinelAI detects, investigates and scores them."
+    )
+
+    st.warning(
+        "Simulations generate test events only. They do not "
+        "perform real attacks or modify external systems."
+    )
+
+    scenario = st.selectbox(
+        "Choose a security scenario",
+        list(SIMULATIONS.keys())
+    )
+
+    module, activity, risk, details = SIMULATIONS[scenario]
+
+    st.markdown("### Scenario Details")
+
+    st.write("**Security Module:**", module)
+    st.write("**Scenario:**", scenario)
+    st.write("**Event Type:**", activity)
+    st.write("**Test Risk Input:**", risk)
+
+    if st.button(
+        "🚀 SIMULATE ATTACK",
+        type="primary",
+        use_container_width=True
+    ):
+
+        timestamp = datetime.now(timezone.utc).isoformat()
+
+        with sqlite3.connect(DB_PATH) as conn:
+
+            conn.execute("""
+                INSERT INTO events (
+                    username,
+                    activity,
+                    risk,
+                    details,
+                    timestamp,
+                    status
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                "simulation_user",
+                activity,
+                risk,
+                details,
+                timestamp,
+                "OPEN"
+            ))
+
+        processed = engine.process_events()
+
+        st.success(
+            f"Simulation completed. "
+            f"{processed} event(s) processed."
+        )
+
+        st.rerun()
+
+    st.divider()
+
+    st.subheader("Simulation History")
+
+    simulated = incidents[
+        incidents["Source"] == "SIMULATED"
+    ] if not incidents.empty else pd.DataFrame()
+
+    if not simulated.empty:
+
+        st.dataframe(
+            simulated[
+                [
+                    "Incident_ID",
+                    "Activity",
+                    "Risk",
+                    "Severity",
+                    "Created"
+                ]
+            ],
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+        st.info("No simulations have been executed yet.")
+
+
+# ==========================================
+# 5. REPORTS
+# ==========================================
+
+with reports_tab:
+
+    st.header("Security Reports")
+
+    if not incidents.empty:
+
+        st.metric("Total Incidents", len(incidents))
+
+        st.download_button(
+            "⬇️ Download Incident Report",
+            incidents.to_csv(index=False),
+            file_name="sentinelai_incidents.csv",
+            mime="text/csv"
+        )
+
+    else:
+
+        st.info("No incident reports available.")
+
+    st.subheader("Security Event History")
+
+    st.download_button(
+        "⬇️ Download Event History",
+        events.to_csv(index=False),
+        file_name="sentinelai_events.csv",
+        mime="text/csv"
+    )
+
+
+# ==========================================
+# 6. AI DATASET LAB
+# ==========================================
+
+with ai_tab:
+
+    st.header("AI Detection Dataset Lab")
+
+    st.caption(
+        "Separate machine-learning experiment using the existing "
+        "synthetic or uploaded CSV dataset."
+    )
+
+    uploaded_file = st.file_uploader(
+        "Upload security event CSV",
+        type=["csv"],
+        key="dataset_upload"
+    )
+
+    if uploaded_file:
+
+        data = pd.read_csv(uploaded_file)
+        st.success("Uploaded dataset loaded.")
+
+    else:
+
+        data_path = os.path.join(
+            BASE_DIR,
+            "data",
+            "security_events.csv"
+        )
+
+        data = (
+            pd.read_csv(data_path)
+            if os.path.exists(data_path)
+            else pd.DataFrame()
+        )
+
+        st.info("Using the existing synthetic dataset.")
+
+    if not data.empty:
+
+        st.write("Dataset records:", len(data))
+        st.dataframe(data.head(10), use_container_width=True)
+
+        if st.button("Run ML Security Analysis"):
+
+            with st.spinner("Running anomaly detection..."):
+
+                system = SentinelOrchestrator()
+                results = system.run(data)
+
+                st.session_state["dataset_results"] = results
+
+        if "dataset_results" in st.session_state:
+
+            results = st.session_state["dataset_results"]
+
+            st.subheader("ML Detection Results")
+
+            st.metric("Detected Anomalies", len(results))
+
+            st.dataframe(
+                results,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.download_button(
+                "Download ML Report",
+                results.to_csv(index=False),
+                file_name="sentinelai_ml_report.csv",
+                mime="text/csv"
+            )
+
+    else:
+
+        st.warning("No dataset available.")

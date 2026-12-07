@@ -77,38 +77,56 @@ def initialize():
         );
 
         CREATE TABLE IF NOT EXISTS events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT,
-            activity TEXT,
-            risk INTEGER,
-            details TEXT,
-            timestamp TEXT,
-            status TEXT DEFAULT 'NEW'
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT,
+        activity TEXT,
+        risk INTEGER,
+        details TEXT,
+        timestamp TEXT,
+        status TEXT DEFAULT 'NEW',
+        session_id TEXT
         );
     """)
+        # Safely migrate existing databases
+    columns = [
+        row[1] for row in
+        db.execute("PRAGMA table_info(events)").fetchall()
+    ]
 
+    if "session_id" not in columns:
+        db.execute(
+            "ALTER TABLE events ADD COLUMN session_id TEXT"
+        )
     db.commit()
     db.close()
 
 
-def log_event(username, activity, risk, details):
+def log_event(username, activity, risk, details, session_id=None):
+
     db = connect()
 
     db.execute("""
         INSERT INTO events(
-            username, activity, risk, details, timestamp
+            username,
+            activity,
+            risk,
+            details,
+            timestamp,
+            session_id
         )
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
     """, (
         username,
         activity,
         risk,
         details,
-        datetime.now(timezone.utc).isoformat()
+        datetime.now(timezone.utc).isoformat(),
+        session_id
     ))
 
     db.commit()
     db.close()
+  
 
 
 # --------------------------------------------------
@@ -528,22 +546,23 @@ def login():
         # Security monitoring events
 
         if new_device:
-
             log_event(
                 username,
                 "NEW_DEVICE",
                 35,
-                "Login from an unrecognized browser device"
+                "Login from an unrecognized browser device",
+                session_id=sid
             )
+            
 
         if active > 0:
-
             log_event(
                 username,
                 "MULTIPLE_SESSIONS",
                 55,
-                f"New login while {active} session(s) were active"
-            )
+                f"New login while {active} session(s) were active",
+                session_id=sid
+    )
 
         response = redirect(url_for("employee"))
 

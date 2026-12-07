@@ -60,3 +60,29 @@ class RiskAssessmentAgent:
             "risk_score": score,
             "severity": severity
         }
+    
+    def assess_live(self, event, investigation, failed_login_count=1):
+
+        score = int(event["risk"])
+
+        if event["activity"] == "FAILED_LOGIN":
+            if failed_login_count >= 5:
+                score += 20
+            elif failed_login_count >= 3:
+                score += 10
+
+        score = min(score, 100)
+
+        if score >= 80:
+            severity = "CRITICAL"
+        elif score >= 60:
+            severity = "HIGH"
+        elif score >= 35:
+            severity = "MEDIUM"
+        else:
+            severity = "LOW"
+
+        return {
+            "risk_score": score,
+            "severity": severity
+        }

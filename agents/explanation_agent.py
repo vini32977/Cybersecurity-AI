@@ -86,3 +86,46 @@ class ExplanationAgent:
             "findings": findings,
             "status": "Requires analyst verification"
         }
+    
+    def explain_live(self, event, investigation, risk):
+
+        activity = event["activity"]
+        severity = risk["severity"]
+
+        recommendations = {
+            "FAILED_LOGIN": [
+                "Review authentication attempts for this account.",
+                "Verify the source IP and account owner."
+            ],
+            "NEW_DEVICE": [
+                "Verify whether the employee recognizes this device.",
+                "Review the associated login session."
+            ],
+            "MULTIPLE_SESSIONS": [
+                "Review all active sessions for this account.",
+                "Verify whether concurrent access is authorized."
+            ],
+            "SESSION_REVOKED": [
+                "Review the reason for session revocation.",
+                "Check for related suspicious account activity."
+            ]
+        }
+
+        return {
+            "incident_summary": (
+                f"{activity.replace('_', ' ').title()} detected "
+                f"for account {event['username']}."
+            ),
+            "risk_assessment": (
+                f"{severity} risk. "
+                "Assessment is based on recorded event evidence."
+            ),
+            "risk_score": risk["risk_score"],
+            "severity": severity,
+            "recommendations": recommendations.get(
+                activity,
+                ["Review the event and investigate related activity."]
+            ),
+            "findings": investigation["findings"],
+            "status": "Requires analyst verification"
+        }
