@@ -1,11 +1,17 @@
 
 import os
+import sys
 import sqlite3
 import secrets
+from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from functools import wraps
-from streamlit_autorefresh import st_autorefresh
-from core.event_generator import EventGenerator
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from core.database import DB_PATH, initialize_database
 
 from flask import (
     Flask, request, redirect, url_for,
@@ -22,10 +28,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 
-app.secret_key = os.environ.get(
-    "SECRET_KEY",
-    "sentinelai-local-development-secret-2026"
-)
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -34,10 +37,7 @@ app.config.update(
 
 csrf = CSRFProtect(app)
 
-DB_NAME = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "sentinel.db"
-)
+DB_NAME = DB_PATH
 
 
 # --------------------------------------------------
@@ -51,56 +51,8 @@ def connect():
 
 
 def initialize():
-    db = connect()
-
-    db.executescript("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL,
-            role TEXT DEFAULT 'employee'
-        );
-
-        CREATE TABLE IF NOT EXISTS devices (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            device_id TEXT NOT NULL,
-            first_seen TEXT,
-            UNIQUE(user_id, device_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS sessions (
-            id TEXT PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            device_id TEXT,
-            user_agent TEXT,
-            login_time TEXT,
-            active INTEGER DEFAULT 1
-        );
-
-        CREATE TABLE IF NOT EXISTS events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT,
-        activity TEXT,
-        risk INTEGER,
-        details TEXT,
-        timestamp TEXT,
-        status TEXT DEFAULT 'NEW',
-        session_id TEXT
-        );
-    """)
-        # Safely migrate existing databases
-    columns = [
-        row[1] for row in
-        db.execute("PRAGMA table_info(events)").fetchall()
-    ]
-
-    if "session_id" not in columns:
-        db.execute(
-            "ALTER TABLE events ADD COLUMN session_id TEXT"
-        )
-    db.commit()
-    db.close()
+    """Initialize the shared SentinelAI database schema."""
+    return initialize_database()
 
 
 def log_event(username, activity, risk, details, session_id=None):
@@ -722,6 +674,6 @@ if __name__ == "__main__":
 
     app.run(
         host="0.0.0.0",
-        port=5000,
-        debug=True
+        port=int(os.environ.get("PORT", "5000")),
+        debug=os.environ.get("FLASK_DEBUG", "0") == "1"
     )
