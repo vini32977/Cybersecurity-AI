@@ -69,6 +69,7 @@ from core.orchestrator import SentinelOrchestrator
 from core.approval_manager import ApprovalManager
 from core.action_executor import ActionExecutor
 from core.event_generator import EventGenerator
+from core.database import DB_PATH, initialize_database
 
 
 # ==========================================
@@ -636,7 +637,6 @@ hr {
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
 
 st.markdown(
     """
@@ -783,10 +783,8 @@ def get_incidents():
 # HEADER / DATABASE CHECK
 # ==========================================
 
-if not os.path.exists(DB_PATH):
-
-    st.error("Employee security database not found.")
-    st.stop()
+# Create the shared database on first run. This makes startup order-independent.
+initialize_database()
 
 engine = LiveIncidentEngine()
 generator = EventGenerator()
