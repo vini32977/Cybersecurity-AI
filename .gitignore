@@ -1,6 +1,3 @@
-cd D:\SentinelAI
-
-@'
 # Python
 venv/
 .venv/
@@ -24,10 +21,10 @@ __pycache__/
 *.backup
 *.bak
 *.old
+*.backup_*
 
 # IDE and operating system
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-'@ | Add-Content .gitignore

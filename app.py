@@ -1,3 +1,59 @@
+import html
+
+def render_agent_result(agent_name, result):
+    if not isinstance(result, dict):
+        result = {"message": str(result)}
+
+    if agent_name == "Detection Agent":
+        st.markdown("**What did the system detect?**")
+        st.write(result.get("reason", "Detection completed."))
+        if result.get("suspicious"):
+            st.error("Suspicious activity detected")
+        else:
+            st.success("No suspicious activity detected")
+
+    elif agent_name == "Investigation Agent":
+        st.markdown("**Investigation findings**")
+        findings = result.get("findings", [])
+        if findings:
+            for finding in findings:
+                st.markdown(f"- {finding}")
+        else:
+            st.info("No additional evidence identified.")
+
+    elif agent_name == "Risk Assessment Agent":
+        st.metric("Risk score", f"{result.get('risk_score', 0)}/100")
+        st.write(f"**Severity:** {result.get('severity', 'UNKNOWN')}")
+
+    elif agent_name == "Threat Intelligence Agent":
+        matches = result.get("matches", [])
+        if matches:
+            for match in matches:
+                st.warning(str(match))
+        else:
+            st.success("No matching threat indicators found.")
+        st.caption(result.get("source", "Threat intelligence check completed."))
+
+    elif agent_name == "Explanation Agent":
+        st.markdown("**Incident explanation**")
+        st.write(result.get("incident_summary", "Analysis completed."))
+        st.markdown("**Recommended actions**")
+        for recommendation in result.get("recommendations", []):
+            st.markdown(f"- {recommendation}")
+
+    elif agent_name == "Response Agent":
+        st.markdown("**Security response**")
+        st.write(result.get("reason", result.get("message", "Response evaluated.")))
+        if result.get("action_type"):
+            st.info(result["action_type"].replace("_", " ").title())
+
+    else:
+        st.write(result.get("message", "Agent processing completed."))
+
+    with st.expander("Technical details"):
+        st.json(result)
+
+
 
 import os
 import json
@@ -12,6 +68,7 @@ from core.live_incident_engine import LiveIncidentEngine
 from core.orchestrator import SentinelOrchestrator
 from core.approval_manager import ApprovalManager
 from core.action_executor import ActionExecutor
+from core.event_generator import EventGenerator
 
 
 # ==========================================
@@ -24,13 +81,579 @@ st.set_page_config(
     layout="wide"
 )
 
+
+
+# GLOBAL ACCESSIBILITY AND TYPOGRAPHY
+st.markdown("""
+<style>
+
+/* Base application typography */
+html, body, [class*="css"], .stApp {
+    font-size: 18px !important;
+}
+
+.stApp p,
+.stApp li,
+.stApp label,
+.stApp input,
+.stApp textarea,
+.stApp select,
+.stApp [data-testid="stMarkdownContainer"] {
+    font-size: 18px !important;
+    line-height: 1.65 !important;
+}
+
+/* Main headings */
+.stApp h1 {
+    font-size: 34px !important;
+    line-height: 1.3 !important;
+    font-weight: 800 !important;
+}
+
+.stApp h2 {
+    font-size: 29px !important;
+    line-height: 1.35 !important;
+    font-weight: 750 !important;
+}
+
+.stApp h3 {
+    font-size: 24px !important;
+    line-height: 1.4 !important;
+    font-weight: 750 !important;
+}
+
+/* Captions and secondary descriptions */
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+.stApp small,
+.stApp .caption {
+    font-size: 16px !important;
+    line-height: 1.55 !important;
+    color: #475569 !important;
+}
+
+/* Form labels */
+[data-testid="stWidgetLabel"],
+[data-testid="stWidgetLabel"] p,
+.stApp label {
+    font-size: 17px !important;
+    font-weight: 650 !important;
+    color: #24364b !important;
+}
+
+/* Inputs and dropdowns */
+.stApp input,
+.stApp textarea,
+.stApp [data-baseweb="select"] *,
+.stApp [data-baseweb="input"] *,
+.stApp [data-baseweb="textarea"] * {
+    font-size: 17px !important;
+}
+
+/* Buttons */
+.stApp .stButton button,
+.stApp .stDownloadButton button,
+.stApp button {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    min-height: 46px !important;
+}
+
+/* Metrics */
+[data-testid="stMetricValue"] {
+    font-size: 32px !important;
+    font-weight: 800 !important;
+}
+
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] p {
+    font-size: 16px !important;
+    font-weight: 650 !important;
+}
+
+/* Tables */
+[data-testid="stDataFrame"] *,
+[data-testid="stTable"] *,
+.stDataFrame td,
+.stDataFrame th {
+    font-size: 16px !important;
+}
+
+/* Tabs */
+.stTabs [data-baseweb="tab"] {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    padding: 13px 18px !important;
+}
+
+/* Expanders */
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+}
+
+/* Alerts and status messages */
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] li {
+    font-size: 16px !important;
+    line-height: 1.6 !important;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] button {
+    font-size: 17px !important;
+}
+
+/* Custom HTML card text */
+[data-testid="stMarkdownContainer"] span {
+    font-size: 14px !important;
+}
+
+/* Improve contrast for secondary text */
+.stApp [data-testid="stCaptionContainer"] {
+    color: #475569 !important;
+}
+
+/* Better spacing */
+.stApp [data-testid="stVerticalBlock"] {
+    gap: 1rem;
+}
+
+
+
+
+/* SENTINELAI ALERT CONTRAST FIX */
+[data-testid="stAlert"] {
+    background: #eff6ff !important;
+    background-color: #eff6ff !important;
+    border: 1px solid #bfdbfe !important;
+    border-radius: 12px !important;
+    padding: 15px 18px !important;
+}
+
+[data-testid="stAlert"] * {
+    background: transparent !important;
+    background-color: transparent !important;
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+
+
+</style>
+""", unsafe_allow_html=True)
+
+
+
+
+# SENTINEL_CARD_VISUAL_FIX_V1
+st.markdown("""
+<style>
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: #ffffff !important;
+    border: 1px solid #d7e1ee !important;
+    border-radius: 16px !important;
+    box-shadow: 0 3px 12px rgba(25,45,75,.07) !important;
+}
+.module-card, .security-module-card, .module-tile {
+    background: #ffffff !important;
+    color: #172b4d !important;
+    border: 1px solid #d7e1ee !important;
+    border-radius: 16px !important;
+    padding: 20px !important;
+    opacity: 1 !important;
+}
+.module-card *, .security-module-card *, .module-tile * {
+    color: #172b4d !important;
+    opacity: 1 !important;
+}
+.stButton > button, .stDownloadButton > button {
+    background: #ffffff !important;
+    color: #1e3a5f !important;
+    border: 1.5px solid #b8c9df !important;
+    border-radius: 11px !important;
+    min-height: 48px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+.stButton > button:hover {
+    background: #edf4ff !important;
+    color: #174ea6 !important;
+    border-color: #2563eb !important;
+}
+.stButton > button[kind="primary"] {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #2563eb !important;
+}
+.stButton > button:disabled {
+    background: #e9edf3 !important;
+    color: #64748b !important;
+    opacity: .8 !important;
+}
+[data-testid="stMetric"] {
+    background: #ffffff !important;
+    border: 1px solid #d7e1ee !important;
+    border-radius: 15px !important;
+    padding: 20px !important;
+}
+[data-testid="stMetricValue"] {
+    color: #14213d !important;
+    font-size: 34px !important;
+    font-weight: 800 !important;
+}
+[data-testid="stExpander"] {
+    background: #ffffff !important;
+    border: 1px solid #d7e1ee !important;
+    border-radius: 12px !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+
+# FINAL HIGH-CONTRAST OVERRIDES
+st.markdown("""
+<style>
+/* Agent cards and all expanders */
+[data-testid="stExpander"] {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+}
+
+[data-testid="stExpander"] details {
+    background: #ffffff !important;
+}
+
+[data-testid="stExpander"] details > summary {
+    background: #eef4ff !important;
+    color: #172b4d !important;
+    border-bottom: 1px solid #dbe5f1 !important;
+    padding: 14px 18px !important;
+}
+
+[data-testid="stExpander"] details > summary * {
+    color: #172b4d !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stExpander"] details > summary:hover {
+    background: #e2ecff !important;
+}
+
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+    background: #ffffff !important;
+    color: #172033 !important;
+    padding: 16px !important;
+}
+
+/* Text inside cards */
+[data-testid="stExpander"] p,
+[data-testid="stExpander"] li,
+[data-testid="stExpander"] label,
+[data-testid="stExpander"] span {
+    color: #263852 !important;
+    opacity: 1 !important;
+}
+
+/* Success, warning, error and info banners */
+[data-testid="stAlert"] {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 9px !important;
+}
+
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] div {
+    color: #172b4d !important;
+    opacity: 1 !important;
+}
+
+/* Error banner */
+[data-testid="stAlert"][kind="error"] {
+    background: #fff1f2 !important;
+    border-color: #fecdd3 !important;
+}
+
+/* Buttons */
+.stButton > button,
+.stDownloadButton > button {
+    background: #ffffff !important;
+    color: #172b4d !important;
+    border: 1px solid #cbd5e1 !important;
+    font-weight: 650 !important;
+    opacity: 1 !important;
+}
+
+.stButton > button[kind="primary"] {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #2563eb !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+
+
+# ==========================================
+# SENTINELAI PROFESSIONAL UI THEME
+# ==========================================
+
+
+
+st.markdown("""
+<style>
+:root {
+    color-scheme: light;
+}
+
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stHeader"] {
+    background: #f5f7fb !important;
+    color: #17243a !important;
+}
+
+.block-container {
+    max-width: 1750px !important;
+    padding: 2.5rem 3rem 4rem !important;
+}
+
+html, body, [class*="css"], p, label, li {
+    font-family: "Segoe UI", Arial, sans-serif !important;
+    font-size: 17px !important;
+    color: #26364d;
+}
+
+/* Main headings */
+h1 {
+    font-size: 2.5rem !important;
+    font-weight: 800 !important;
+    color: #14213d !important;
+    letter-spacing: -0.8px;
+}
+
+h2 {
+    font-size: 1.85rem !important;
+    font-weight: 750 !important;
+    color: #172b4d !important;
+}
+
+h3 {
+    font-size: 1.4rem !important;
+    font-weight: 700 !important;
+    color: #263852 !important;
+}
+
+/* Welcome area */
+.sentinel-hero {
+    background: linear-gradient(115deg, #ffffff, #edf4ff);
+    border: 1px solid #dce7f7;
+    border-radius: 18px;
+    padding: 30px 34px;
+    margin: 8px 0 28px 0;
+    box-shadow: 0 5px 18px rgba(31, 55, 90, 0.05);
+}
+
+.sentinel-hero h1 {
+    margin: 0 0 8px 0;
+    font-size: 34px !important;
+}
+
+.sentinel-hero p {
+    font-size: 18px !important;
+    color: #52647c !important;
+    margin: 0;
+}
+
+/* Captions */
+[data-testid="stCaptionContainer"] {
+    color: #64748b !important;
+    font-size: 15px !important;
+}
+
+/* Metrics */
+[data-testid="stMetric"] {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 15px !important;
+    padding: 22px !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.035);
+}
+
+[data-testid="stMetricLabel"] {
+    color: #64748b !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #14213d !important;
+    font-size: 36px !important;
+    font-weight: 800 !important;
+}
+
+/* Navigation */
+.stTabs [data-baseweb="tab-list"] {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 7px;
+    gap: 8px;
+}
+
+.stTabs [data-baseweb="tab"] {
+    background: transparent !important;
+    color: #52647c !important;
+    border-radius: 9px !important;
+    padding: 14px 19px !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+}
+
+.stTabs [aria-selected="true"] {
+    background: #eaf1ff !important;
+    color: #1d4ed8 !important;
+    border-bottom: 0 !important;
+}
+
+/* Buttons */
+.stButton button,
+.stDownloadButton button {
+    min-height: 48px !important;
+    border-radius: 10px !important;
+    padding: 10px 20px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    border: 1px solid #d5deeb !important;
+    background: #ffffff !important;
+    color: #24364d !important;
+    transition: all 0.15s ease;
+}
+
+.stButton button:hover,
+.stDownloadButton button:hover {
+    border-color: #2563eb !important;
+    color: #1d4ed8 !important;
+}
+
+.stButton button[kind="primary"] {
+    background: #2563eb !important;
+    color: white !important;
+    border: 1px solid #2563eb !important;
+}
+
+.stButton button[kind="primary"]:hover {
+    background: #1d4ed8 !important;
+}
+
+/* Tables */
+[data-testid="stDataFrame"],
+[data-testid="stTable"] {
+    border: 1px solid #dce4ef !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+}
+
+/* Expanders */
+[data-testid="stExpander"] {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    margin-bottom: 10px !important;
+}
+
+[data-testid="stExpander"] summary {
+    padding: 14px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+}
+
+/* Inputs */
+input, textarea {
+    font-size: 16px !important;
+    border-radius: 9px !important;
+}
+
+[data-baseweb="select"] {
+    font-size: 16px !important;
+}
+
+/* Alerts */
+[data-testid="stAlert"] {
+    border-radius: 12px !important;
+    padding: 15px 18px !important;
+    font-size: 16px !important;
+}
+
+/* Charts and sections */
+[data-testid="stPlotlyChart"] {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    padding: 12px !important;
+}
+
+hr {
+    border-color: #e2e8f0 !important;
+    margin: 28px 0 !important;
+}
+
+#MainMenu, footer {
+    visibility: hidden;
+}
+
+/* Keep content comfortable on smaller screens */
+@media (max-width: 900px) {
+    .block-container {
+        padding: 1.2rem 1rem 2rem !important;
+    }
+
+    h1 {
+        font-size: 2rem !important;
+    }
+
+    .stTabs [data-baseweb="tab"] {
+        padding: 10px !important;
+        font-size: 14px !important;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
 
-st.title("🛡️ SentinelAI")
-st.caption("AI-Powered Cybersecurity Operations Centre")
+st.markdown(
+    """
+    <div class="sentinel-hero">
+        <div style="font-size:64px;font-weight:900;color:#172b4d;">
+            Welcome to SentinelAI
+        </div>
+        <div style="font-size:19px;color:#52627a;margin-top:12px;">
+            Your security control centre. Monitor activity, review alerts,
+            understand threats and approve response actions.
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
-if st.button("🔄 Refresh Dashboard"):
+if st.button("Refresh dashboard"):
     st.rerun()
 
 # ==========================================
@@ -166,6 +789,7 @@ if not os.path.exists(DB_PATH):
     st.stop()
 
 engine = LiveIncidentEngine()
+generator = EventGenerator()
 
 # Automatically process any new events
 engine.process_events()
@@ -204,12 +828,12 @@ sessions = get_data("""
 # ==========================================
 
 overview_tab, modules_tab, incidents_tab, simulation_tab, reports_tab, ai_tab = st.tabs([
-    "📊 Overview",
-    "🛡️ Security Modules",
-    "🚨 Incident Centre",
-    "⚡ Simulation Lab",
-    "📁 Reports",
-    "🧠 AI Dataset Lab"
+    "Home",
+    "Protection Areas",
+    "Incident Centre",
+    "Practice Lab",
+    "Reports",
+    "AI Lab"
 ])
 
 
@@ -273,8 +897,9 @@ with overview_tab:
             chart,
             names="Severity",
             values="Count",
-            hole=0.45
-        )
+            hole=0.55,
+            template="plotly_white"
+            )
 
         st.plotly_chart(fig, use_container_width=True)
 
@@ -304,42 +929,374 @@ with overview_tab:
 # 2. SECURITY MODULES
 # ==========================================
 
-with modules_tab:
-
-    st.header("Security Monitoring Modules")
-
-    st.caption("Eight monitoring domains connected to the central SentinelAI platform.")
-
-    for i in range(0, len(MODULES), 2):
-
-        cols = st.columns(2)
-
-        for j in range(2):
-
-            name, status = MODULES[i + j]
-
-            with cols[j]:
-
-                st.markdown(f"### {i + j + 1}. {name}")
-
-                if status == "LIVE":
-                    st.success("LIVE MONITORING")
-                else:
-                    st.info("SIMULATION READY")
-
-                st.caption(
-                    "Events are processed through the central "
-                    "incident engine."
-                )
-
-    st.warning(
-        "Only Identity & Employee Security currently has a "
-        "real application event source. Other modules require "
-        "their respective telemetry integrations."
-    )
-
 
 # ==========================================
+# 2. SECURITY MODULES ANALYTICS
+# ==========================================
+
+with modules_tab:
+
+    st.header("Security Modules Analytics")
+    st.caption("Incident distribution and threat severity across security domains.")
+
+    # Map incident activity to its security module
+    activity_to_module = {
+        details[1]: details[0]
+        for details in SIMULATIONS.values()
+    }
+
+    # Real employee security activities
+    activity_to_module.update({
+        "FAILED_LOGIN": "Identity & Employee Security",
+        "NEW_DEVICE": "Identity & Employee Security",
+        "MULTIPLE_SESSIONS": "Identity & Employee Security",
+        "SESSION_REVOKED": "Identity & Employee Security",
+    })
+
+    module_names = [module[0] for module in MODULES]
+
+    module_data = incidents.copy()
+
+    if not module_data.empty:
+        module_data["Module"] = module_data.apply(
+            lambda row: activity_to_module.get(
+                row["Activity"],
+                "Identity & Employee Security"
+                if row["Source"] == "LIVE"
+                else "Other / Unmapped"
+            ),
+            axis=1
+        )
+
+    # Include every module, even when it has zero incidents
+    module_summary = pd.DataFrame({"Module": module_names})
+
+    if not module_data.empty:
+        counts = (
+            module_data[module_data["Module"].isin(module_names)]
+            .groupby("Module")
+            .size()
+            .reset_index(name="Incidents")
+        )
+
+        module_summary = module_summary.merge(
+            counts, on="Module", how="left"
+        )
+
+    else:
+        module_summary["Incidents"] = 0
+
+    module_summary["Incidents"] = (
+        module_summary["Incidents"].fillna(0).astype(int)
+    )
+
+    # Severity breakdown
+    severity_order = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+
+    severity_summary = (
+        module_data[
+            module_data["Module"].isin(module_names)
+        ].groupby(["Module", "Severity"])
+        .size()
+        .reset_index(name="Count")
+        if not module_data.empty
+        else pd.DataFrame(columns=["Module", "Severity", "Count"])
+    )
+
+    # Top-level metrics
+    total_module_incidents = int(module_summary["Incidents"].sum())
+    most_affected = (
+        module_summary.sort_values(
+            "Incidents", ascending=False
+        ).iloc[0]
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Security Domains", len(module_names))
+    col2.metric("Total Incidents", total_module_incidents)
+    col3.metric(
+        "Most Affected Domain",
+        most_affected["Module"].split(" & ")[0]
+        if total_module_incidents else "None"
+    )
+
+    st.divider()
+
+    # GRAPH 1: Incident volume by security module
+    st.subheader("Incident Volume by Security Module")
+
+    fig_modules = px.bar(
+        module_summary.sort_values(
+            "Incidents", ascending=True
+        ),
+        x="Incidents",
+        y="Module",
+        orientation="h",
+        text="Incidents",
+        template="plotly_white",
+        color="Incidents",
+        color_continuous_scale=["#dbeafe", "#2563eb"]
+    )
+
+    fig_modules.update_layout(
+        height=430,
+        showlegend=False,
+        coloraxis_showscale=False,
+        xaxis_title="Number of Incidents",
+        yaxis_title="",
+        margin=dict(l=10, r=20, t=20, b=20)
+    )
+
+    st.plotly_chart(fig_modules, use_container_width=True)
+
+    st.divider()
+
+    # GRAPH 2: Severity breakdown across modules
+    st.subheader("Threat Severity by Security Module")
+
+    if not severity_summary.empty:
+
+        fig_severity = px.bar(
+            severity_summary,
+            x="Module",
+            y="Count",
+            color="Severity",
+            barmode="stack",
+            category_orders={
+                "Severity": severity_order
+            },
+            color_discrete_map={
+                "CRITICAL": "#dc2626",
+                "HIGH": "#f97316",
+                "MEDIUM": "#eab308",
+                "LOW": "#16a34a"
+            },
+            template="plotly_white"
+        )
+
+        fig_severity.update_layout(
+            height=430,
+            xaxis_title="Security Module",
+            yaxis_title="Incident Count",
+            legend_title="Severity",
+            margin=dict(l=10, r=20, t=20, b=100)
+        )
+
+        fig_severity.update_xaxes(tickangle=-25)
+
+        st.plotly_chart(
+            fig_severity,
+            use_container_width=True
+        )
+
+    else:
+        st.info("No incidents available for severity analysis.")
+
+    st.divider()
+
+    # GRAPH 3: Selected module analysis
+    st.subheader("Individual Module Analysis")
+
+    selected_module = st.selectbox(
+        "Select security module",
+        module_names,
+        key="module_analytics_select"
+    )
+
+    selected_data = (
+        module_data[module_data["Module"] == selected_module]
+        if not module_data.empty
+        else pd.DataFrame()
+    )
+
+    if not selected_data.empty:
+
+        col1, col2 = st.columns(2)
+
+        col1.metric("Module Incidents", len(selected_data))
+
+        critical_count = int(
+            (selected_data["Severity"] == "CRITICAL").sum()
+        )
+
+        col2.metric("Critical Incidents", critical_count)
+
+        selected_severity = (
+            selected_data["Severity"]
+            .value_counts()
+            .reindex(severity_order, fill_value=0)
+            .reset_index()
+        )
+
+        selected_severity.columns = ["Severity", "Count"]
+
+        fig_selected = px.pie(
+            selected_severity[
+                selected_severity["Count"] > 0
+            ],
+            names="Severity",
+            values="Count",
+            hole=0.55,
+            template="plotly_white",
+            color="Severity",
+            color_discrete_map={
+                "CRITICAL": "#dc2626",
+                "HIGH": "#f97316",
+                "MEDIUM": "#eab308",
+                "LOW": "#16a34a"
+            }
+        )
+
+        fig_selected.update_layout(height=350)
+
+        st.plotly_chart(
+            fig_selected,
+            use_container_width=True
+        )
+
+        st.subheader("Recent Module Incidents")
+
+        st.dataframe(
+            selected_data[
+                [
+                    "Incident_ID",
+                    "Account",
+                    "Activity",
+                    "Risk",
+                    "Severity",
+                    "Source",
+                    "Created"
+                ]
+            ].sort_values(
+                "Incident_ID", ascending=False
+            ).head(15),
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+        st.info(
+            f"No incidents recorded for {selected_module} yet."
+        )
+
+    st.divider()
+
+
+    # MODULE COVERAGE - REDESIGNED CARD GRID
+    st.subheader("Security Module Coverage")
+    st.caption("Explore the eight security areas monitored by SentinelAI.")
+
+    module_design = {
+        "Identity & Employee Security": {
+            "icon": "👤", "color": "#2563EB", "bg": "#EFF6FF",
+            "description": "Employee logins, account protection and session security."
+        },
+        "Financial Access Security": {
+            "icon": "💳", "color": "#059669", "bg": "#ECFDF5",
+            "description": "Suspicious financial access and transaction activity."
+        },
+        "Data Centre Security": {
+            "icon": "🗄️", "color": "#EA580C", "bg": "#FFF7ED",
+            "description": "Server access, infrastructure and data centre activity."
+        },
+        "Network Intelligence": {
+            "icon": "🌐", "color": "#7C3AED", "bg": "#F5F3FF",
+            "description": "Network traffic, connections and suspicious scanning."
+        },
+        "Endpoint & Device Security": {
+            "icon": "💻", "color": "#0891B2", "bg": "#ECFEFF",
+            "description": "Device activity and endpoint-related threats."
+        },
+        "Cloud Security": {
+            "icon": "☁️", "color": "#D97706", "bg": "#FFFBEB",
+            "description": "Cloud access and suspicious cloud operations."
+        },
+        "Application & API Security": {
+            "icon": "⚙️", "color": "#DB2777", "bg": "#FDF2F8",
+            "description": "Application activity and API access monitoring."
+        },
+        "Data Loss & Insider Threats": {
+            "icon": "🛡️", "color": "#DC2626", "bg": "#FEF2F2",
+            "description": "Unusual data transfers and insider-risk activity."
+        }
+    }
+
+    module_columns = st.columns(2, gap="large")
+
+    for index, (module_name, status) in enumerate(MODULES):
+        count_rows = module_summary.loc[
+            module_summary["Module"] == module_name,
+            "Incidents"
+        ]
+
+        count = int(count_rows.iloc[0]) if not count_rows.empty else 0
+
+        design = module_design.get(module_name, {
+            "icon": "🔐",
+            "color": "#2563EB",
+            "bg": "#EFF6FF",
+            "description": "Security monitoring and threat detection."
+        })
+
+        accent = design["color"]
+        background = design["bg"]
+        icon = design["icon"]
+        description = design["description"]
+
+        if status == "LIVE":
+            badge_text = "● LIVE SOURCE"
+            badge_bg = "#DCFCE7"
+            badge_color = "#166534"
+        else:
+            badge_text = "● SIMULATION"
+            badge_bg = "#DBEAFE"
+            badge_color = "#1D4ED8"
+
+        card_html = f"""
+        <div style="
+            background:linear-gradient(135deg, #FFFFFF 0%, {background} 100%);
+            border:1px solid #DCE4EF;
+            border-top:5px solid {accent};
+            border-radius:16px;
+            padding:21px;
+            min-height:205px;
+            margin-bottom:18px;
+            box-shadow:0 4px 14px rgba(15,23,42,0.07);
+        ">
+            <div style="display:flex;justify-content:space-between;
+                align-items:center;gap:10px;">
+                <div style="font-size:30px;">{icon}</div>
+                <span style="background:{badge_bg};color:{badge_color};
+                    border-radius:20px;padding:7px 11px;
+                    font-size:10px;font-weight:800;letter-spacing:.5px;">
+                    {badge_text}
+                </span>
+            </div>
+            <div style="font-size:17px;font-weight:750;color:#172B4D;
+                margin-top:17px;line-height:1.35;">
+                {module_name}
+            </div>
+            <div style="font-size:13px;color:#52627A;
+                margin-top:7px;line-height:1.5;min-height:39px;">
+                {description}
+            </div>
+            <div style="display:flex;align-items:baseline;gap:7px;
+                margin-top:13px;">
+                <span style="font-size:29px;font-weight:850;color:{accent};">
+                    {count}
+                </span>
+                <span style="font-size:12px;color:#64748B;font-weight:600;">
+                    incidents detected
+                </span>
+            </div>
+        </div>
+        """
+
+        with module_columns[index % 2]:
+            st.markdown(card_html, unsafe_allow_html=True)
+
+
 # 3. INCIDENT CENTRE
 # ==========================================
 
@@ -402,6 +1359,115 @@ with incidents_tab:
         st.markdown("### Event Evidence")
         st.write(incident["Evidence"])
 
+
+
+        st.divider()
+        st.subheader("AI Agent Investigation")
+        st.caption("Specialist findings for this incident")
+
+        agent_logs = engine.get_agent_logs(int(selected_id))
+
+        expected_agents = [
+            "Detection Agent",
+            "Investigation Agent",
+            "Risk Assessment Agent",
+            "Threat Intelligence Agent",
+            "Explanation Agent",
+            "Response Agent"
+        ]
+
+        logs_by_agent = {
+            item["agent_name"]: item for item in agent_logs
+        } if agent_logs else {}
+
+        agent_styles = {
+            "Detection Agent": ("#2563eb", "#eff6ff", "DETECTION"),
+            "Investigation Agent": ("#7c3aed", "#f5f3ff", "INVESTIGATION"),
+            "Risk Assessment Agent": ("#d97706", "#fffbeb", "RISK"),
+            "Threat Intelligence Agent": ("#0891b2", "#ecfeff", "THREAT INTEL"),
+            "Explanation Agent": ("#059669", "#ecfdf5", "EXPLANATION"),
+            "Response Agent": ("#db2777", "#fdf2f8", "RESPONSE")
+        }
+
+        for agent_name in expected_agents:
+            log = logs_by_agent.get(agent_name)
+            accent, tint, category = agent_styles[agent_name]
+
+            status = str(log.get("status", "UNKNOWN")) if log else "NOT RUN"
+            status_color = (
+                "#15803d"
+                if status.upper() in ("COMPLETED", "SUCCESS", "SUCCEEDED")
+                else "#b45309"
+            )
+
+            if log:
+                try:
+                    result = json.loads(log["result"])
+                except (ValueError, TypeError):
+                    result = {"Result": str(log.get("result", ""))}
+
+                if isinstance(result, dict):
+                    body = ""
+                    for key, value in result.items():
+                        label = html.escape(str(key).replace("_", " ").title())
+                        if isinstance(value, (dict, list)):
+                            value = json.dumps(value, indent=2, ensure_ascii=False)
+                        safe_value = html.escape(str(value))
+                        body += f'''
+                        <div style="margin:10px 0 14px;">
+                            <div style="font-size:12px;font-weight:750;
+                                color:#64748b;text-transform:uppercase;
+                                margin-bottom:5px;">{label}</div>
+                            <div style="font-size:14px;line-height:1.6;
+                                color:#1e293b;white-space:pre-wrap;">{safe_value}</div>
+                        </div>
+                        '''
+                else:
+                    body = f'<div style="color:#1e293b;">{html.escape(str(result))}</div>'
+
+                executed = html.escape(str(log.get("executed_at", "Not recorded")))
+            else:
+                body = '''
+                <div style="color:#92400e;background:#fffbeb;
+                    border-radius:8px;padding:12px;">
+                    No execution record available for this incident.
+                </div>
+                '''
+                executed = "Not recorded"
+
+            card = f'''
+            <div style="background:#ffffff;border:1px solid #e2e8f0;
+                border-left:6px solid {accent};border-radius:12px;
+                padding:18px 22px;margin:12px 0;
+                box-shadow:0 3px 12px rgba(15,23,42,.06);">
+                <div style="display:flex;justify-content:space-between;
+                    align-items:center;gap:12px;flex-wrap:wrap;">
+                    <div>
+                        <div style="font-size:11px;font-weight:800;
+                            color:{accent};letter-spacing:1px;">{category}</div>
+                        <div style="font-size:19px;font-weight:750;
+                            color:#172b4d;margin-top:4px;">{html.escape(agent_name)}</div>
+                    </div>
+                    <span style="background:{tint};color:{status_color};
+                        border-radius:20px;padding:7px 13px;
+                        font-size:11px;font-weight:800;">
+                        {html.escape(status.upper())}
+                    </span>
+                </div>
+                <div style="height:1px;background:#e8edf3;margin:15px 0;"></div>
+                {body}
+                <div style="font-size:11px;color:#64748b;
+                    border-top:1px solid #edf1f5;padding-top:10px;margin-top:12px;">
+                    Execution time: {executed}
+                </div>
+            </div>
+            '''
+            clean_card = "\n".join(
+                line.strip() for line in card.splitlines()
+            )
+            st.markdown(clean_card, unsafe_allow_html=True)
+
+
         st.markdown("### Recommended Actions")
 
         recommendations = json.loads(
@@ -422,6 +1488,280 @@ with incidents_tab:
         approval_requests = approval_manager.get_for_incident(
             int(selected_id)
         )
+
+
+        # ==========================================
+        # INCIDENT RESPONSE PROGRESS
+        # ==========================================
+
+        st.divider()
+        left_panel, right_panel = st.columns([1.15, 0.85])
+
+
+        completed_agents = {
+            item["agent_name"]: item for item in agent_logs
+        }
+
+        approval = approval_requests[0] if approval_requests else None
+
+        with left_panel:
+
+            st.subheader("Response Progress")
+
+            stages = [
+                ("Incident detected", True),
+                ("Detection Agent", "Detection Agent" in completed_agents),
+                ("Investigation Agent", "Investigation Agent" in completed_agents),
+                ("Risk Assessment Agent", "Risk Assessment Agent" in completed_agents),
+                ("Threat Intelligence Agent", "Threat Intelligence Agent" in completed_agents),
+                ("Explanation Agent", "Explanation Agent" in completed_agents),
+                ("Response Agent", "Response Agent" in completed_agents),
+                (
+                    "Human approval",
+                    approval["status"] != "PENDING" if approval else False
+                ),
+                (
+                    "Action executed",
+                    approval["status"] == "EXECUTED" if approval else False
+                )
+            ]
+
+            rows = []
+            for label, done in stages:
+                if done:
+                    symbol = "✓"
+                    color = "#15803d"
+                    background = "#f0fdf4"
+                    state = "COMPLETED"
+                else:
+                    symbol = "◷"
+                    color = "#b45309"
+                    background = "#fffbeb"
+                    state = "PENDING"
+
+                rows.append(
+                    '<div style="display:flex;align-items:center;'
+                    'justify-content:space-between;gap:12px;'
+                    'padding:11px 13px;margin:7px 0;'
+                    'background:' + background + ';'
+                    'border:1px solid #e2e8f0;border-radius:10px;">'
+                    '<div style="display:flex;align-items:center;gap:10px;">'
+                    '<span style="font-size:19px;font-weight:900;color:' + color + ';">'
+                    + symbol +
+                    '</span><span style="font-size:15px;font-weight:650;color:#172b4d;">'
+                    + html.escape(label) +
+                    '</span></div><span style="font-size:11px;font-weight:800;'
+                    'color:' + color + ';">' + state + '</span></div>'
+                )
+
+            approval_status = approval["status"] if approval else "NOT CREATED"
+            status_color = "#b45309" if approval_status == "PENDING" else (
+                "#15803d" if approval_status == "APPROVED" or approval_status == "EXECUTED"
+                else "#b91c1c" if approval_status == "REJECTED"
+                else "#475569"
+            )
+
+            st.markdown(
+                '<div style="background:#ffffff;border:1px solid #dbe3ee;'
+                'border-radius:16px;padding:18px;'
+                'box-shadow:0 3px 12px rgba(15,23,42,0.06);">'
+                '<div style="font-size:13px;font-weight:800;color:#64748b;'
+                'margin-bottom:12px;">INCIDENT WORKFLOW</div>'
+                + "".join(rows) +
+                '<div style="margin-top:15px;padding:13px;'
+                'background:#f8fafc;border:1px solid #e2e8f0;'
+                'border-radius:10px;">'
+                '<span style="font-size:13px;font-weight:700;color:#475569;">'
+                'APPROVAL STATUS</span>'
+                '<div style="font-size:20px;font-weight:900;color:' + status_color +
+                ';margin-top:5px;">' + html.escape(str(approval_status)) +
+                '</div></div></div>',
+                unsafe_allow_html=True
+            )
+
+        with right_panel:
+
+            st.subheader("Human Approval")
+
+            if approval:
+
+                st.write("**Proposed action**")
+                st.write(approval["action_type"])
+
+                st.write("**Target**")
+                st.write(approval["target_username"] or "Demo environment")
+
+                st.write("**Reason**")
+                st.write(approval["reason"])
+
+                if approval["status"] == "PENDING":
+
+                    st.markdown(
+                        """
+                        <div style="background:#fff7ed;
+                        border:2px solid #f59e0b;
+                        border-left:7px solid #d97706;
+                        border-radius:12px;padding:18px;margin:12px 0;">
+                            <div style="font-size:20px;font-weight:900;color:#9a3412;">
+                                ⚠ Human approval required
+                            </div>
+                            <div style="font-size:16px;color:#7c2d12;margin-top:8px;">
+                                Review the proposed security action below.
+                                It will only execute after your explicit approval.
+                            </div>
+                            <div style="font-size:13px;font-weight:800;color:#b45309;margin-top:10px;">
+                                STATUS: WAITING FOR YOUR DECISION
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                    yes_col, no_col = st.columns(2)
+
+                    with yes_col:
+                        if st.button(
+                            "YES - APPROVE",
+                            key=f"approve_new_{approval['id']}",
+                            type="primary",
+                            use_container_width=True
+                        ):
+                            if approval_manager.decide(
+                                approval["id"], approved=True
+                            ):
+                                result = action_executor.execute(
+                                    approval["id"]
+                                )
+
+                                if result["success"]:
+                                    st.success(result["message"])
+                                else:
+                                    st.error(result["message"])
+
+                                st.rerun()
+
+                    with no_col:
+                        if st.button(
+                            "NO - REJECT",
+                            key=f"reject_new_{approval['id']}",
+                            use_container_width=True
+                        ):
+                            if approval_manager.decide(
+                                approval["id"], approved=False
+                            ):
+                                st.info("Response action rejected.")
+                            else:
+                                st.warning("Approval was already decided.")
+
+                            st.rerun()
+
+                elif approval["status"] == "EXECUTED":
+                    st.success("Action completed")
+                    st.write(approval["result"])
+
+                elif approval["status"] == "REJECTED":
+                    st.warning("Action rejected by operator.")
+
+                elif approval["status"] == "FAILED":
+                    st.error(approval["result"])
+
+            else:
+                st.info("No response action was proposed.")
+
+        # ==========================================
+        # EXACT AGENT ACTION LOG
+        # ==========================================
+
+        st.divider()
+        st.subheader("Agent Execution Details")
+
+        for agent_name in [
+            "Detection Agent",
+            "Investigation Agent",
+            "Risk Assessment Agent",
+            "Threat Intelligence Agent",
+            "Explanation Agent",
+            "Response Agent"
+        ]:
+
+            log = completed_agents.get(agent_name)
+
+            if not log:
+                continue
+
+            try:
+                result = json.loads(log["result"])
+            except (ValueError, TypeError):
+                result = {"result": log["result"]}
+
+            with st.expander(
+                f"{agent_name} | {log['status']}",
+                expanded=True
+            ):
+
+                if agent_name == "Detection Agent":
+                    st.write(result.get("reason", "Detection completed."))
+
+                elif agent_name == "Investigation Agent":
+                    st.write("Investigation findings:")
+                    for finding in result.get("findings", []):
+                        st.write(f"• {finding}")
+
+                elif agent_name == "Risk Assessment Agent":
+                    st.write(
+                        f"Risk score: {result.get('risk_score')}/100"
+                    )
+                    st.write(
+                        f"Severity: {result.get('severity')}"
+                    )
+
+                elif agent_name == "Threat Intelligence Agent":
+                    matches = result.get("matches", [])
+                    st.write("IOC matches:", matches or "No matches found")
+                    st.write("Source:", result.get("source", "Not available"))
+
+                elif agent_name == "Explanation Agent":
+                    st.write(
+                        result.get("incident_summary", "Analysis completed.")
+                    )
+                    st.write("Recommendations:")
+                    for recommendation in result.get("recommendations", []):
+                        st.write(f"• {recommendation}")
+
+                elif agent_name == "Response Agent":
+                    st.write(
+                        result.get("reason", result.get("message", "Response evaluated."))
+                    )
+                    if result.get("action_type"):
+                        st.write("Proposed action:", result["action_type"])
+
+                st.caption(f"Recorded: {log['executed_at']}")
+
+        # ==========================================
+        # AUDIT HISTORY
+        # ==========================================
+
+        st.divider()
+        st.subheader("Incident Action Log")
+
+        audit_history = get_data("""
+            SELECT actor, action, details, timestamp
+            FROM audit_logs
+            WHERE incident_id = ?
+            ORDER BY id ASC
+        """.replace("?", str(int(selected_id))))
+
+        if not audit_history.empty:
+            st.dataframe(
+                audit_history,
+                use_container_width=True,
+                hide_index=True
+            )
+        elif approval:
+            st.info("No approval or execution audit records yet.")
+        else:
+            st.info("No response action was proposed for this incident.")
+
 
         if not approval_requests:
 
@@ -538,98 +1878,105 @@ with incidents_tab:
 # 4. SIMULATION LAB
 # ==========================================
 
+
+
 with simulation_tab:
 
-    st.header("⚡ SentinelAI Simulation Lab")
-
-    st.write(
-        "Generate controlled security scenarios and observe "
-        "how SentinelAI detects, investigates and scores them."
+    st.header("Security Incident Simulator")
+    st.caption(
+        "Generate one isolated security incident and observe "
+        "the complete AI investigation and response workflow."
     )
-
-    st.warning(
-        "Simulations generate test events only. They do not "
-        "perform real attacks or modify external systems."
-    )
-
-    scenario = st.selectbox(
-        "Choose a security scenario",
-        list(SIMULATIONS.keys())
-    )
-
-    module, activity, risk, details = SIMULATIONS[scenario]
-
-    st.markdown("### Scenario Details")
-
-    st.write("**Security Module:**", module)
-    st.write("**Scenario:**", scenario)
-    st.write("**Event Type:**", activity)
-    st.write("**Test Risk Input:**", risk)
 
     if st.button(
-        "🚀 SIMULATE ATTACK",
+        "GENERATE ONE RANDOM INCIDENT",
         type="primary",
         use_container_width=True
     ):
 
-        timestamp = datetime.now(timezone.utc).isoformat()
+        with st.spinner("Generating and investigating one incident..."):
 
-        with sqlite3.connect(DB_PATH) as conn:
+            generated = generator.generate_one()
 
-            conn.execute("""
-                INSERT INTO events (
-                    username,
-                    activity,
-                    risk,
-                    details,
-                    timestamp,
-                    status
-                )
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (
-                "simulation_user",
-                activity,
-                risk,
-                details,
-                timestamp,
-                "OPEN"
-            ))
+            processed = engine.process_events(
+                event_ids=[generated["event_id"]]
+            )
 
-        processed = engine.process_events()
+            st.session_state["last_sim_event_id"] = generated["event_id"]
 
-        st.success(
-            f"Simulation completed. "
-            f"{processed} event(s) processed."
-        )
+        if processed == 1:
+            st.success("One incident generated and investigated.")
+        else:
+            st.error("The incident could not be processed.")
 
         st.rerun()
 
     st.divider()
 
-    st.subheader("Simulation History")
+    last_event_id = st.session_state.get("last_sim_event_id")
 
-    simulated = incidents[
-        incidents["Source"] == "SIMULATED"
-    ] if not incidents.empty else pd.DataFrame()
+    if last_event_id:
 
-    if not simulated.empty:
+        last_incident = get_data("""
+            SELECT i.id, i.username, i.activity,
+                   i.risk_score, i.severity, i.status,
+                   i.summary, e.details
+            FROM incidents i
+            JOIN events e ON e.id = i.source_event_id
+            WHERE i.source_event_id = ?
+        """.replace("?", str(int(last_event_id))))
 
+        if not last_incident.empty:
+
+            item = last_incident.iloc[0]
+
+            st.subheader(f"Latest Incident #{int(item['id'])}")
+
+            a, b, c = st.columns(3)
+            a.metric("Risk Score", f"{item['risk_score']}/100")
+            b.metric("Severity", item["severity"])
+            c.metric("Account", item["username"])
+
+            st.write("**Incident:**", item["activity"])
+            st.write("**Summary:**", item["summary"])
+            st.write("**Evidence:**", item["details"])
+
+            st.info(
+                "Open the Incidents tab to review agent findings, "
+                "approve or reject the proposed action, and see "
+                "the final execution record."
+            )
+
+    st.divider()
+
+    st.subheader("Recent Simulated Incidents")
+
+    simulated_incidents = get_incidents()
+
+    if not simulated_incidents.empty:
+        simulated_incidents = simulated_incidents[
+            simulated_incidents["Source"] == "SIMULATED"
+        ]
+
+    if not simulated_incidents.empty:
         st.dataframe(
-            simulated[
+            simulated_incidents[
                 [
                     "Incident_ID",
+                    "Account",
                     "Activity",
                     "Risk",
                     "Severity",
+                    "Status",
                     "Created"
                 ]
-            ],
+            ].head(20),
             use_container_width=True,
             hide_index=True
         )
-
     else:
-        st.info("No simulations have been executed yet.")
+        st.info("No simulated incidents generated yet.")
+
 
 
 # ==========================================
@@ -666,66 +2013,205 @@ with reports_tab:
 
 
 # ==========================================
+
+# ==========================================
 # 6. AI DATASET LAB
 # ==========================================
 
 with ai_tab:
 
-    st.header("AI Detection Dataset Lab")
-
+    st.header("AI & ML Intelligence Lab")
     st.caption(
-        "Separate machine-learning experiment using the existing "
-        "synthetic or uploaded CSV dataset."
+        "Explore security data, run machine-learning anomaly detection "
+        "and generate downloadable analysis reports."
     )
 
-    uploaded_file = st.file_uploader(
-        "Upload security event CSV",
-        type=["csv"],
-        key="dataset_upload"
-    )
+    st.markdown("""
+    <style>
+    .lab-card {
+        background: linear-gradient(135deg,#ffffff,#eff6ff);
+        border: 1px solid #dbe5f1;
+        border-top: 5px solid #2563eb;
+        border-radius: 15px;
+        padding: 20px;
+        min-height: 155px;
+        margin-bottom: 14px;
+        box-shadow: 0 4px 12px rgba(15,23,42,.05);
+    }
+    .lab-card h3 {
+        color: #172b4d;
+        font-size: 18px;
+        margin: 8px 0;
+    }
+    .lab-card p {
+        color: #52627a;
+        font-size: 13px;
+        line-height: 1.5;
+        margin-bottom: 0;
+    }
+    .lab-icon {font-size: 27px;}
+    </style>
+    """, unsafe_allow_html=True)
+
+    feature_cols = st.columns(3)
+
+    feature_cards = [
+        (
+            "📂", "Dataset Workspace",
+            "Upload your own security CSV or use the existing synthetic dataset.",
+            "#2563eb", "#eff6ff"
+        ),
+        (
+            "🧠", "Anomaly Detection",
+            "Run the SentinelAI machine-learning detection pipeline.",
+            "#7c3aed", "#f5f3ff"
+        ),
+        (
+            "📊", "Analysis Reports",
+            "Review detected anomalies and export the analysis as CSV.",
+            "#059669", "#ecfdf5"
+        )
+    ]
+
+    for column, item in zip(feature_cols, feature_cards):
+        icon, title, description, accent, background = item
+        card = (
+            f'<div class="lab-card" style="border-top-color:{accent};'
+            f'background:linear-gradient(135deg,#ffffff,{background});">'
+            f'<div class="lab-icon">{icon}</div>'
+            f'<h3>{title}</h3>'
+            f'<p>{description}</p></div>'
+        )
+        with column:
+            st.markdown(card, unsafe_allow_html=True)
+
+    st.divider()
+    st.subheader("📁 Dataset Workspace")
+
+    upload_col, info_col = st.columns([1.15, 0.85], gap="large")
+
+    with upload_col:
+        with st.container(border=True):
+            st.markdown("### 📂 Upload Dataset")
+            st.caption("Choose a security events CSV file.")
+            uploaded_file = st.file_uploader(
+                "Select CSV file",
+                type=["csv"],
+                key="dataset_upload"
+            )
 
     if uploaded_file:
-
         data = pd.read_csv(uploaded_file)
-        st.success("Uploaded dataset loaded.")
-
+        dataset_source = "UPLOADED CSV"
+        source_color = "#059669"
     else:
-
         data_path = os.path.join(
-            BASE_DIR,
-            "data",
-            "security_events.csv"
+            BASE_DIR, "data", "security_events.csv"
         )
-
         data = (
             pd.read_csv(data_path)
             if os.path.exists(data_path)
             else pd.DataFrame()
         )
+        dataset_source = "BUILT-IN DATASET"
+        source_color = "#2563eb"
 
-        st.info("Using the existing synthetic dataset.")
+    with info_col:
+        with st.container(border=True):
+            st.markdown("### 📊 Dataset Status")
+            if not data.empty:
+                st.markdown(
+                    f'<div style="background:#eff6ff;border-radius:12px;'
+                    f'padding:16px;border-left:5px solid {source_color};">'
+                    f'<div style="font-size:14px;font-weight:800;'
+                    f'color:{source_color};">{dataset_source}</div>'
+                    f'<div style="font-size:32px;font-weight:850;'
+                    f'color:#172b4d;margin-top:8px;">{len(data):,}</div>'
+                    f'<div style="font-size:16px;color:#475569;">'
+                    f'Dataset records loaded</div></div>',
+                    unsafe_allow_html=True
+                )
+            else:
+                st.warning("No dataset is currently available.")
 
     if not data.empty:
 
-        st.write("Dataset records:", len(data))
-        st.dataframe(data.head(10), use_container_width=True)
+        metric1, metric2, metric3 = st.columns(3)
 
-        if st.button("Run ML Security Analysis"):
+        metric1.metric("Total Records", f"{len(data):,}")
+        metric2.metric("Features", len(data.columns))
+        metric3.metric("Missing Values", int(data.isna().sum().sum()))
 
-            with st.spinner("Running anomaly detection..."):
+        with st.expander("Preview dataset", expanded=False):
+            st.dataframe(
+                data.head(10),
+                use_container_width=True,
+                hide_index=True
+            )
 
+        st.divider()
+        st.subheader("🧠 Machine Learning Analysis")
+
+        st.markdown(
+            "Run the anomaly detection pipeline on the selected dataset."
+        )
+
+        run_col, description_col = st.columns([1, 2])
+
+        with run_col:
+            run_analysis = st.button(
+                "▶ Run ML Security Analysis",
+                type="primary",
+                use_container_width=True
+            )
+
+        with description_col:
+            st.markdown(
+                """
+                <div style="
+                    background: linear-gradient(135deg, #eff6ff, #f5f3ff);
+                    border: 1px solid #c7d2fe;
+                    border-left: 5px solid #4f46e5;
+                    border-radius: 12px;
+                    padding: 18px;
+                    min-height: 90px;
+                ">
+                    <div style="font-size: 17px; font-weight: 700; color: #1e3a8a;">
+                        Safe Dataset Analysis
+                    </div>
+                    <div style="font-size: 15px; color: #334155; margin-top: 8px;">
+                        The analysis runs through the existing SentinelAI
+                        orchestrator. Uploading a dataset does not change
+                        your live employee security database.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+        if run_analysis:
+            with st.spinner("Running machine-learning anomaly detection..."):
                 system = SentinelOrchestrator()
                 results = system.run(data)
-
                 st.session_state["dataset_results"] = results
 
         if "dataset_results" in st.session_state:
 
             results = st.session_state["dataset_results"]
 
-            st.subheader("ML Detection Results")
+            st.divider()
+            st.subheader("📊 ML Detection Results")
 
-            st.metric("Detected Anomalies", len(results))
+            result_count = len(results)
+
+            result_col1, result_col2 = st.columns(2)
+            result_col1.metric("Detected Anomalies", f"{result_count:,}")
+            result_col2.metric(
+                "Analyzed Records",
+                f"{len(data):,}"
+            )
+
+            st.markdown("#### Detection output")
 
             st.dataframe(
                 results,
@@ -734,12 +2220,12 @@ with ai_tab:
             )
 
             st.download_button(
-                "Download ML Report",
+                "⬇ Download ML Report",
                 results.to_csv(index=False),
                 file_name="sentinelai_ml_report.csv",
-                mime="text/csv"
+                mime="text/csv",
+                use_container_width=True
             )
 
     else:
-
-        st.warning("No dataset available.")
+        st.warning("No dataset available. Upload a CSV to begin.")

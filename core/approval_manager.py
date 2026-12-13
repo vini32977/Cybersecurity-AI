@@ -48,8 +48,9 @@ class ApprovalManager:
                 )
             """)
 
+
     def create_request(self, incident_id, decision, source):
-        if source != "LIVE":
+        if source not in ("LIVE", "SIMULATED"):
             return None
 
         self.initialize()
@@ -57,8 +58,12 @@ class ApprovalManager:
         with self.connect() as db:
             db.execute("""
                 INSERT OR IGNORE INTO approval_requests (
-                    incident_id, action_type, target_session_id,
-                    target_username, reason, source
+                    incident_id,
+                    action_type,
+                    target_session_id,
+                    target_username,
+                    reason,
+                    source
                 )
                 VALUES (?, ?, ?, ?, ?, ?)
             """, (
@@ -71,11 +76,19 @@ class ApprovalManager:
             ))
 
             row = db.execute("""
-                SELECT id FROM approval_requests
+                SELECT id
+                FROM approval_requests
                 WHERE incident_id = ? AND action_type = ?
-            """, (incident_id, decision["action_type"])).fetchone()
+                ORDER BY id DESC
+                LIMIT 1
+            """, (
+                incident_id,
+                decision["action_type"]
+            )).fetchone()
 
             return row["id"] if row else None
+
+
 
     def get_for_incident(self, incident_id):
         self.initialize()
@@ -129,6 +142,11 @@ class ApprovalManager:
                 WHERE id = ?
             """, (approval_id,)).fetchone()
 
+            db.execute("""
+                UPDATE incidents
+                SET status = ?
+                WHERE id = ?
+            """, (new_status, request["incident_id"]))
             db.execute("""
                 INSERT INTO audit_logs (
                     approval_id, incident_id, actor, action, details

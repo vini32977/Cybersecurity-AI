@@ -3,12 +3,29 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 
-
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
 
 
 class ActionExecutor:
+
+    SIMULATED_RESULTS = {
+        "LOCK_DEMO_ACCOUNT": "Demo employee account locked.",
+        "REVOKE_DEMO_SESSION": "Demo suspicious session revoked.",
+        "REVOKE_DEMO_SESSIONS": "Demo concurrent sessions revoked.",
+        "BLOCK_DEMO_FINANCIAL_ACCESS": "Demo financial system access blocked.",
+        "BLOCK_DEMO_SERVER_ACCESS": "Demo unauthorized server access blocked.",
+        "RESTRICT_DEMO_SERVER_ACCESS": "Demo server privileges restricted.",
+        "BLOCK_DEMO_SOURCE_IP": "Demo suspicious source IP blocked.",
+        "BLOCK_DEMO_NETWORK_TRAFFIC": "Demo suspicious network traffic blocked.",
+        "ISOLATE_DEMO_ENDPOINT": "Demo endpoint isolated.",
+        "SUSPEND_DEMO_CLOUD_SESSION": "Demo cloud session suspended.",
+        "REVOKE_DEMO_CLOUD_PRIVILEGES": "Demo cloud privileges revoked.",
+        "BLOCK_DEMO_API_KEY": "Demo suspicious API key blocked.",
+        "RATE_LIMIT_DEMO_API": "Demo API rate limit applied.",
+        "QUARANTINE_DEMO_TRANSFER": "Demo data transfer quarantined.",
+        "RESTRICT_DEMO_FILE_ACCESS": "Demo sensitive file access restricted."
+    }
 
     def connect(self):
         db = sqlite3.connect(DB_PATH, timeout=10)
@@ -21,8 +38,7 @@ class ActionExecutor:
             db.execute("BEGIN IMMEDIATE")
 
             request = db.execute("""
-                SELECT * FROM approval_requests
-                WHERE id = ?
+                SELECT * FROM approval_requests WHERE id = ?
             """, (approval_id,)).fetchone()
 
             if not request:
@@ -34,16 +50,70 @@ class ActionExecutor:
                     "message": "Action has not been approved"
                 }
 
-            if request["source"] != "LIVE":
+            now = datetime.now(timezone.utc).isoformat()
+            source = request["source"]
+            action = request["action_type"]
+
+            # SIMULATED ACTIONS: NEVER MODIFY REAL SYSTEM RESOURCES.
+            if source == "SIMULATED":
+
+                result = self.SIMULATED_RESULTS.get(action)
+
+                if not result:
+                    return {
+                        "success": False,
+                        "message": "Unknown simulated action. Nothing executed."
+                    }
+
+                result = (
+                    f"SIMULATED ACTION COMPLETED: {result} "
+                    "No real account, session, device, API or network "
+                    "resource was changed."
+                )
+
+                db.execute("""
+                    UPDATE approval_requests
+                    SET status='EXECUTED', executed_at=?, result=?
+                    WHERE id=? AND status='APPROVED'
+                """, (now, result, approval_id))
+
+                db.execute("""
+                    INSERT INTO audit_logs (
+                        approval_id, incident_id, actor, action, details
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                """, (
+                    approval_id,
+                    request["incident_id"],
+                    "SIMULATION_EXECUTOR",
+                    "SIMULATED_EXECUTED",
+                    result
+                ))
+
+                db.execute("""
+                    UPDATE incidents
+                    SET status = ?
+                    WHERE id = ?
+                """, ("EXECUTED", request["incident_id"]))
+
                 return {
-                    "success": False,
-                    "message": "Simulated events cannot execute real actions"
+                    "success": True,
+                    "status": "EXECUTED",
+                    "message": result
                 }
 
-            if request["action_type"] != "REVOKE_SESSION":
+            # LIVE ACTIONS: ONLY THE EXISTING VERIFIED SESSION REVOCATION.
+
+            if source != "LIVE":
                 return {
                     "success": False,
-                    "message": "Unsupported action type"
+                    "message": "Unknown execution source. Action blocked."
+                }
+
+            if action != "REVOKE_SESSION":
+                return {
+                    "success": False,
+                    "message": "Unsupported live action. Nothing executed."
                 }
 
             session_id = request["target_session_id"]
@@ -55,12 +125,6 @@ class ActionExecutor:
                     "message": "Missing session or account target"
                 }
 
-            db.execute("""
-                UPDATE approval_requests
-                SET status = 'EXECUTING'
-                WHERE id = ? AND status = 'APPROVED'
-            """, (approval_id,))
-
             cursor = db.execute("""
                 UPDATE sessions
                 SET active = 0
@@ -71,24 +135,22 @@ class ActionExecutor:
                   )
             """, (session_id, username))
 
-            now = datetime.now(timezone.utc).isoformat()
-
             if cursor.rowcount == 1:
                 status = "EXECUTED"
-                result = f"Session {session_id} revoked for {username}"
+                result = f"Live session {session_id} revoked for {username}."
                 success = True
             else:
                 status = "FAILED"
                 result = (
-                    "Target session was not found, was already inactive, "
-                    "or did not belong to the specified employee."
+                    "Session not found, already inactive, "
+                    "or does not belong to the specified employee."
                 )
                 success = False
 
             db.execute("""
                 UPDATE approval_requests
-                SET status = ?, executed_at = ?, result = ?
-                WHERE id = ?
+                SET status=?, executed_at=?, result=?
+                WHERE id=?
             """, (status, now, result, approval_id))
 
             db.execute("""
@@ -103,6 +165,12 @@ class ActionExecutor:
                 status,
                 result
             ))
+
+            db.execute("""
+                UPDATE incidents
+                SET status = ?
+                WHERE id = ?
+            """, (status, request["incident_id"]))
 
             return {
                 "success": success,
