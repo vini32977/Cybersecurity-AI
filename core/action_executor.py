@@ -1,10 +1,8 @@
 
-import os
 import sqlite3
 from datetime import datetime, timezone
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
+from core.database import DB_PATH, initialize_database
 
 
 class ActionExecutor:
@@ -28,6 +26,7 @@ class ActionExecutor:
     }
 
     def connect(self):
+        initialize_database()
         db = sqlite3.connect(DB_PATH, timeout=10)
         db.row_factory = sqlite3.Row
         return db
