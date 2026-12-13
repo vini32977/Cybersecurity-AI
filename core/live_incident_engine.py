@@ -1,5 +1,4 @@
 
-import os
 import sqlite3
 import json
 from datetime import datetime, timedelta, timezone
@@ -11,9 +10,7 @@ from agents.explanation_agent import ExplanationAgent
 from agents.threat_intelligence_agent import ThreatIntelligenceAgent
 from agents.response_agent import ResponseAgent
 from core.approval_manager import ApprovalManager
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
+from core.database import DB_PATH, initialize_database
 
 
 class LiveIncidentEngine:
@@ -32,6 +29,7 @@ class LiveIncidentEngine:
         return sqlite3.connect(DB_PATH, timeout=15)
 
     def initialize(self):
+        initialize_database()
         with self.connect() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS incidents (
