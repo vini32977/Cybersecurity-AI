@@ -1,5 +1,27 @@
 import html
 
+def style_plotly_chart(fig):
+    fig.update_layout(
+        template="plotly_dark",
+        font=dict(family="Arial", size=13, color="#F1F5F9"),
+        title_font=dict(color="#F8FAFC", size=17),
+        legend=dict(font=dict(color="#F1F5F9"))
+    )
+
+    fig.update_xaxes(
+        title_font=dict(color="#E2E8F0"),
+        tickfont=dict(color="#CBD5E1"),
+        gridcolor="#334155"
+    )
+
+    fig.update_yaxes(
+        title_font=dict(color="#E2E8F0"),
+        tickfont=dict(color="#CBD5E1"),
+        gridcolor="#334155"
+    )
+
+    return fig
+
 def render_agent_result(agent_name, result):
     if not isinstance(result, dict):
         result = {"message": str(result)}
@@ -673,8 +695,9 @@ with overview_tab:
             hole=0.55,
             template="plotly_dark"
             )
-
+        fig = style_plotly_chart(fig)
         st.plotly_chart(fig, use_container_width=True)
+
 
     else:
         st.info("No security incidents recorded yet.")
@@ -821,8 +844,9 @@ with modules_tab:
         margin=dict(l=10, r=20, t=20, b=20)
     )
 
+    fig_modules = style_plotly_chart(fig_modules)
     st.plotly_chart(fig_modules, use_container_width=True)
-
+   
     st.divider()
 
     # GRAPH 2: Severity breakdown across modules
@@ -858,10 +882,13 @@ with modules_tab:
 
         fig_severity.update_xaxes(tickangle=-25)
 
+        fig_severity = style_plotly_chart(fig_severity)
+
         st.plotly_chart(
             fig_severity,
             use_container_width=True
         )
+        
 
     else:
         st.info("No incidents available for severity analysis.")
@@ -923,10 +950,14 @@ with modules_tab:
 
         fig_selected.update_layout(height=350)
 
+        fig_selected = style_plotly_chart(fig_selected)
+
         st.plotly_chart(
             fig_selected,
             use_container_width=True
         )
+       
+        fig = style_plotly_chart(fig)
 
         st.subheader("Recent Module Incidents")
 
