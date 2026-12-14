@@ -669,7 +669,7 @@ with overview_tab:
             names="Severity",
             values="Count",
             hole=0.55,
-            template="plotly_white"
+            template="plotly_dark"
             )
 
         st.plotly_chart(fig, use_container_width=True)
@@ -805,7 +805,7 @@ with modules_tab:
         y="Module",
         orientation="h",
         text="Incidents",
-        template="plotly_white",
+        template="plotly_dark",
         color="Incidents",
         color_continuous_scale=["#dbeafe", "#2563eb"]
     )
@@ -843,7 +843,7 @@ with modules_tab:
                 "MEDIUM": "#eab308",
                 "LOW": "#16a34a"
             },
-            template="plotly_white"
+            template="plotly_dark"
         )
 
         fig_severity.update_layout(
@@ -909,7 +909,7 @@ with modules_tab:
             names="Severity",
             values="Count",
             hole=0.55,
-            template="plotly_white",
+            template="plotly_dark",
             color="Severity",
             color_discrete_map={
                 "CRITICAL": "#dc2626",
