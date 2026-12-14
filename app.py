@@ -94,13 +94,9 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 st.markdown(
     """
     <div class="sentinel-hero">
-        <div style="font-size:64px;font-weight:900;color:#172b4d;">
-            Welcome to SentinelAI
-        </div>
-        <div style="font-size:19px;color:#52627a;margin-top:12px;">
-            Your security control centre. Monitor activity, review alerts,
-            understand threats and approve response actions.
-        </div>
+        <h1>Welcome to SentinelAI</h1>
+        <p>Your security control centre. Monitor activity, review alerts,
+        understand threats and approve response actions.</p>
     </div>
     """,
     unsafe_allow_html=True
