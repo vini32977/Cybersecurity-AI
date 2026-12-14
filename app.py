@@ -329,6 +329,8 @@ hr { border-color: #2a405a !important; }
 
 
 
+st.markdown("""
+<style>
 /* Component-specific SOC cards */
 .module-card {
     background: linear-gradient(145deg, #172a42 0%, #101c2d 100%) !important;
@@ -358,8 +360,8 @@ hr { border-color: #2a405a !important; }
     border-radius:16px !important;
     box-shadow:0 12px 28px rgba(0,0,0,.18) !important;
 }
-
-
+</style>
+""", unsafe_allow_html=True)
 
 st.markdown("""
 <style>
