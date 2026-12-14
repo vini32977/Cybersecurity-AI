@@ -360,6 +360,55 @@ hr { border-color: #2a405a !important; }
 }
 
 
+
+st.markdown("""
+<style>
+/* Convert legacy inline HTML panels to the same dark surface palette. */
+[data-testid="stMarkdownContainer"] div[style*="background:#ffffff"],
+[data-testid="stMarkdownContainer"] div[style*="background: #ffffff"],
+[data-testid="stMarkdownContainer"] div[style*="background:#fff"],
+[data-testid="stMarkdownContainer"] div[style*="background: #fff"],
+[data-testid="stMarkdownContainer"] div[style*="background:#eff6ff"],
+[data-testid="stMarkdownContainer"] div[style*="background: #eff6ff"],
+[data-testid="stMarkdownContainer"] div[style*="background:#fffbeb"],
+[data-testid="stMarkdownContainer"] div[style*="background:#fff7ed"],
+[data-testid="stMarkdownContainer"] div[style*="linear-gradient(135deg,#ffffff"],
+[data-testid="stMarkdownContainer"] div[style*="linear-gradient(135deg, #eff6ff"] {
+    background: linear-gradient(145deg,#172a42,#101c2d) !important;
+    border-color: #304b68 !important;
+    color: #edf4ff !important;
+    box-shadow: 0 10px 25px rgba(0,0,0,.18) !important;
+}
+[data-testid="stMarkdownContainer"] div[style*="color:#172b4d"],
+[data-testid="stMarkdownContainer"] div[style*="color: #172b4d"],
+[data-testid="stMarkdownContainer"] div[style*="color:#1e293b"],
+[data-testid="stMarkdownContainer"] div[style*="color: #1e293b"],
+[data-testid="stMarkdownContainer"] div[style*="color:#475569"],
+[data-testid="stMarkdownContainer"] div[style*="color: #475569"],
+[data-testid="stMarkdownContainer"] div[style*="color:#52627a"],
+[data-testid="stMarkdownContainer"] div[style*="color: #52627a"],
+[data-testid="stMarkdownContainer"] div[style*="color:#334155"],
+[data-testid="stMarkdownContainer"] div[style*="color: #334155"],
+[data-testid="stMarkdownContainer"] div[style*="color:#64748b"],
+[data-testid="stMarkdownContainer"] div[style*="color: #64748b"],
+[data-testid="stMarkdownContainer"] div[style*="color:#9a3412"],
+[data-testid="stMarkdownContainer"] div[style*="color:#7c2d12"] {
+    color: #dce9f8 !important;
+}
+[data-testid="stMarkdownContainer"] div[style*="border:1px solid #e2e8f0"],
+[data-testid="stMarkdownContainer"] div[style*="border:1px solid #dbe3ee"] {
+    border-color: #304b68 !important;
+}
+[data-testid="stMarkdownContainer"] span[style*="color:#172b4d"],
+[data-testid="stMarkdownContainer"] span[style*="color: #172b4d"],
+[data-testid="stMarkdownContainer"] span[style*="color:#475569"],
+[data-testid="stMarkdownContainer"] span[style*="color: #475569"] {
+    color: #dce9f8 !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 st.markdown(
