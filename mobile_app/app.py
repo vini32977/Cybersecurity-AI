@@ -97,83 +97,84 @@ BASE = """
     <title>SentinelAI Employee Portal</title>
 
     <style>
-        * {
-            box-sizing: border-box;
+        :root {
+            color-scheme: dark;
+            --bg: #080f1b;
+            --panel: #111e30;
+            --panel2: #172a41;
+            --line: #2c4561;
+            --text: #eef5ff;
+            --muted: #a7bbd2;
+            --blue: #55a6ff;
+            --cyan: #43d5e8;
+            --green: #35d49a;
+            --red: #ff7182;
         }
-
+        * { box-sizing: border-box; }
+        html { min-height:100%; background:var(--bg); }
         body {
-            margin: 0;
-            padding: 20px;
-            background: #101827;
-            color: #f1f5f9;
-            font-family: Arial, sans-serif;
+            margin:0; min-height:100vh; padding:28px 18px 44px;
+            background:
+                radial-gradient(ellipse at 12% 0%, rgba(32,108,166,.18), transparent 38%),
+                radial-gradient(ellipse at 95% 10%, rgba(27,170,180,.10), transparent 34%),
+                var(--bg);
+            color:var(--text);
+            font-family:Inter,"Segoe UI",Arial,sans-serif;
+            line-height:1.6;
         }
-
-        .container {
-            max-width: 480px;
-            margin: 35px auto;
-        }
-
-        .header {
-            text-align: center;
-            margin-bottom: 25px;
-        }
-
+        .container { width:100%; max-width:520px; margin:30px auto; }
+        .header { text-align:center; margin:0 0 26px; }
         .header h2 {
-            color: #60a5fa;
+            color:#f5f9ff; font-size:30px; font-weight:850;
+            letter-spacing:-.04em; margin:0;
         }
-
+        .header p { margin:5px 0 0; }
         .card {
-            background: #1e293b;
-            padding: 22px;
-            margin-bottom: 18px;
-            border-radius: 14px;
+            background:linear-gradient(145deg,rgba(23,42,65,.98),rgba(15,28,44,.98));
+            border:1px solid var(--line); border-radius:20px;
+            padding:26px; margin-bottom:18px;
+            box-shadow:0 18px 42px rgba(0,0,0,.24);
         }
-
-        input {
-            width: 100%;
-            padding: 13px;
-            margin: 9px 0;
-            border: 1px solid #475569;
-            border-radius: 8px;
-            background: #0f172a;
-            color: white;
+        h1,h2,h3,h4 { color:#f4f8ff; line-height:1.25; }
+        h3 { font-size:21px; margin:0 0 18px; }
+        p { color:var(--text); }
+        label { display:block; color:#dce9f8; font-weight:650; margin:14px 0 6px; }
+        input,select,textarea {
+            width:100%; padding:14px 15px; margin:6px 0 12px;
+            border:1px solid #385571; border-radius:11px;
+            background:#0b1726; color:#f4f8ff; font:inherit;
+            outline:none; transition:border-color .15s,box-shadow .15s;
         }
-
-        button, .btn {
-            display: block;
-            width: 100%;
-            padding: 13px;
-            margin-top: 12px;
-            border: none;
-            border-radius: 8px;
-            background: #2563eb;
-            color: white;
-            font-weight: bold;
-            text-align: center;
-            text-decoration: none;
-            cursor: pointer;
+        input::placeholder,textarea::placeholder { color:#8299b2; }
+        input:focus,select:focus,textarea:focus {
+            border-color:var(--cyan); box-shadow:0 0 0 3px rgba(67,213,232,.13);
         }
-
-        a {
-            color: #60a5fa;
+        button,.btn {
+            display:block; width:100%; padding:13px 16px; margin-top:12px;
+            border:1px solid #2788bb; border-radius:11px;
+            background:linear-gradient(110deg,#1674d1,#0c9db2);
+            color:#fff; font:inherit; font-weight:750;
+            text-align:center; text-decoration:none; cursor:pointer;
+            transition:transform .15s,filter .15s,box-shadow .15s;
         }
-
-        .status {
-            color: #4ade80;
-            font-weight: bold;
+        button:hover,.btn:hover {
+            filter:brightness(1.1); transform:translateY(-1px);
+            box-shadow:0 8px 20px rgba(12,157,178,.18);
         }
-
-        .muted {
-            color: #94a3b8;
-            font-size: 13px;
-        }
-
+        a { color:#78c8ff; text-decoration:none; }
+        a:hover { color:#b5e5ff; text-decoration:underline; }
+        .status { color:var(--green); font-weight:750; }
+        .muted { color:var(--muted); font-size:13px; }
         .flash {
-            background: #7f1d1d;
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 15px;
+            background:#3b2029; color:#ffe4e8; border:1px solid #a94b60;
+            padding:13px 15px; border-radius:12px; margin-bottom:15px;
+        }
+        .card hr { border:0; border-top:1px solid var(--line); margin:20px 0; }
+        @media(max-width:560px) {
+            body { padding:16px 12px 30px; }
+            .container { margin:14px auto; }
+            .card { padding:21px 18px; border-radius:16px; }
+            .header h2 { font-size:26px; }
         }
     </style>
     <link rel="manifest" href="/static/manifest.json">
