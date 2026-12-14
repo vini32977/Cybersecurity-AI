@@ -1,5 +1,4 @@
 
-import os
 import time
 import sqlite3
 from collections import defaultdict
@@ -8,12 +7,7 @@ from datetime import datetime, timezone
 import psutil
 
 from core.live_incident_engine import LiveIncidentEngine
-
-
-# ---------------- CONFIGURATION ----------------
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
+from core.database import DB_PATH
 
 SCAN_INTERVAL = 10
 ALERT_COOLDOWN = 300

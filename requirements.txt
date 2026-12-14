@@ -1,9 +1,10 @@
-Flask
-Flask-WTF
-streamlit
-pandas
-numpy
-scikit-learn
-plotly
-psutil
-streamlit-autorefresh
+# Supported Windows development dependencies.
+# Install with: python -m pip install -r requirements.txt
+Flask>=3.1,<4
+Flask-WTF>=1.2,<2
+streamlit>=1.40,<2
+pandas>=2.2,<4
+numpy>=2.0,<3
+scikit-learn>=1.6,<2
+plotly>=6,<7
+psutil>=6,<8

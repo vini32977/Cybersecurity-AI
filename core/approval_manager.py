@@ -1,11 +1,8 @@
 
-import os
 import sqlite3
 from datetime import datetime, timezone
 
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
+from core.database import DB_PATH, initialize_database
 
 
 class ApprovalManager:
@@ -16,6 +13,7 @@ class ApprovalManager:
         return db
 
     def initialize(self):
+        initialize_database()
         with self.connect() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS approval_requests (

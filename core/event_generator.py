@@ -1,11 +1,9 @@
 
-import os
 import random
 import sqlite3
 from datetime import datetime, timezone
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "mobile_app", "sentinel.db")
+from core.database import DB_PATH, initialize_database
 
 EMPLOYEES = [
     "demo_employee_01",
@@ -54,8 +52,7 @@ MODULE_EVENTS = {
 class EventGenerator:
 
     def __init__(self):
-        if not os.path.exists(DB_PATH):
-            raise FileNotFoundError(DB_PATH)
+        initialize_database()
 
     def generate_one(self):
         module = random.choice(list(MODULE_EVENTS.keys()))
