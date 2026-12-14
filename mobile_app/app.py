@@ -97,83 +97,67 @@ BASE = """
     <title>SentinelAI Employee Portal</title>
 
     <style>
-        * {
-            box-sizing: border-box;
-        }
-
+        :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
         body {
-            margin: 0;
-            padding: 20px;
-            background: #101827;
-            color: #f1f5f9;
-            font-family: Arial, sans-serif;
+            margin:0; min-height:100vh; padding:24px;
+            background:radial-gradient(circle at 15% 10%,#183b61 0,#101d31 42%,#091321 100%);
+            color:#e5edf8; font-family:Inter,"Segoe UI",Arial,sans-serif;
         }
-
-        .container {
-            max-width: 480px;
-            margin: 35px auto;
-        }
-
-        .header {
-            text-align: center;
-            margin-bottom: 25px;
-        }
-
+        .container { width:100%; max-width:470px; margin:42px auto; }
+        .header { text-align:center; margin-bottom:28px; }
         .header h2 {
-            color: #60a5fa;
+            color:#f8fbff; font-size:29px; font-weight:850;
+            letter-spacing:-.7px; margin:0 0 8px;
         }
-
+        .header h2::first-letter { color:#60a5fa; }
+        .header .muted { color:#9fb2cc; font-size:14px; }
         .card {
-            background: #1e293b;
-            padding: 22px;
-            margin-bottom: 18px;
-            border-radius: 14px;
+            background:linear-gradient(155deg,rgba(31,51,78,.98),rgba(20,34,55,.98));
+            border:1px solid #344b69; border-radius:18px;
+            padding:25px; margin-bottom:17px;
+            box-shadow:0 18px 40px rgba(0,0,0,.22);
         }
-
+        .card h3 { color:#f8fafc; font-size:19px; margin:0 0 17px; }
+        .card p { color:#d4deeb; line-height:1.6; }
+        form { margin:0; }
         input {
-            width: 100%;
-            padding: 13px;
-            margin: 9px 0;
-            border: 1px solid #475569;
-            border-radius: 8px;
-            background: #0f172a;
-            color: white;
+            display:block; width:100%; padding:14px 15px; margin:11px 0;
+            border:1px solid #49617f; border-radius:10px;
+            background:#0d192a; color:#f8fafc; font-size:15px;
+            outline:none; transition:border-color .15s,box-shadow .15s;
         }
-
+        input::placeholder { color:#8da1bc; }
+        input:focus {
+            border-color:#60a5fa; box-shadow:0 0 0 3px rgba(96,165,250,.16);
+        }
         button, .btn {
-            display: block;
-            width: 100%;
-            padding: 13px;
-            margin-top: 12px;
-            border: none;
-            border-radius: 8px;
-            background: #2563eb;
-            color: white;
-            font-weight: bold;
-            text-align: center;
-            text-decoration: none;
-            cursor: pointer;
+            display:block; width:100%; padding:14px 16px; margin-top:14px;
+            border:1px solid #3b82f6; border-radius:10px;
+            background:linear-gradient(135deg,#2563eb,#1d4ed8);
+            color:#fff; font-size:15px; font-weight:750;
+            text-align:center; text-decoration:none; cursor:pointer;
+            transition:transform .15s,filter .15s,box-shadow .15s;
+            box-shadow:0 8px 18px rgba(37,99,235,.2);
         }
-
-        a {
-            color: #60a5fa;
+        button:hover, .btn:hover {
+            filter:brightness(1.1); transform:translateY(-1px);
+            box-shadow:0 11px 22px rgba(37,99,235,.28);
         }
-
-        .status {
-            color: #4ade80;
-            font-weight: bold;
-        }
-
-        .muted {
-            color: #94a3b8;
-            font-size: 13px;
-        }
-
+        a { color:#93c5fd; font-weight:650; text-decoration:none; }
+        a:hover { color:#bfdbfe; text-decoration:underline; }
+        .status { color:#86efac !important; font-weight:750; }
+        .muted { color:#9fb2cc !important; font-size:13px; }
         .flash {
-            background: #7f1d1d;
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 15px;
+            background:#4c1d2b; color:#ffe4e6; border:1px solid #9f4257;
+            padding:13px 15px; border-radius:11px; margin-bottom:15px;
+            line-height:1.5;
+        }
+        @media (max-width:560px) {
+            body { padding:14px; }
+            .container { margin:20px auto; }
+            .card { padding:20px; }
+            .header h2 { font-size:25px; }
         }
     </style>
     <link rel="manifest" href="/static/manifest.json">
