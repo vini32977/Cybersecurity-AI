@@ -84,556 +84,9 @@ st.set_page_config(
 
 
 
-# GLOBAL ACCESSIBILITY AND TYPOGRAPHY
-st.markdown("""
-<style>
+from core.ui_theme import apply_theme
 
-/* Base application typography */
-html, body, [class*="css"], .stApp {
-    font-size: 18px !important;
-}
-
-.stApp p,
-.stApp li,
-.stApp label,
-.stApp input,
-.stApp textarea,
-.stApp select,
-.stApp [data-testid="stMarkdownContainer"] {
-    font-size: 18px !important;
-    line-height: 1.65 !important;
-}
-
-/* Main headings */
-.stApp h1 {
-    font-size: 34px !important;
-    line-height: 1.3 !important;
-    font-weight: 800 !important;
-}
-
-.stApp h2 {
-    font-size: 29px !important;
-    line-height: 1.35 !important;
-    font-weight: 750 !important;
-}
-
-.stApp h3 {
-    font-size: 24px !important;
-    line-height: 1.4 !important;
-    font-weight: 750 !important;
-}
-
-/* Captions and secondary descriptions */
-[data-testid="stCaptionContainer"],
-[data-testid="stCaptionContainer"] p,
-.stApp small,
-.stApp .caption {
-    font-size: 16px !important;
-    line-height: 1.55 !important;
-    color: #475569 !important;
-}
-
-/* Form labels */
-[data-testid="stWidgetLabel"],
-[data-testid="stWidgetLabel"] p,
-.stApp label {
-    font-size: 17px !important;
-    font-weight: 650 !important;
-    color: #24364b !important;
-}
-
-/* Inputs and dropdowns */
-.stApp input,
-.stApp textarea,
-.stApp [data-baseweb="select"] *,
-.stApp [data-baseweb="input"] *,
-.stApp [data-baseweb="textarea"] * {
-    font-size: 17px !important;
-}
-
-/* Buttons */
-.stApp .stButton button,
-.stApp .stDownloadButton button,
-.stApp button {
-    font-size: 17px !important;
-    font-weight: 700 !important;
-    min-height: 46px !important;
-}
-
-/* Metrics */
-[data-testid="stMetricValue"] {
-    font-size: 32px !important;
-    font-weight: 800 !important;
-}
-
-[data-testid="stMetricLabel"],
-[data-testid="stMetricLabel"] p {
-    font-size: 16px !important;
-    font-weight: 650 !important;
-}
-
-/* Tables */
-[data-testid="stDataFrame"] *,
-[data-testid="stTable"] *,
-.stDataFrame td,
-.stDataFrame th {
-    font-size: 16px !important;
-}
-
-/* Tabs */
-.stTabs [data-baseweb="tab"] {
-    font-size: 17px !important;
-    font-weight: 700 !important;
-    padding: 13px 18px !important;
-}
-
-/* Expanders */
-[data-testid="stExpander"] summary,
-[data-testid="stExpander"] summary p {
-    font-size: 17px !important;
-    font-weight: 700 !important;
-}
-
-/* Alerts and status messages */
-[data-testid="stAlert"] p,
-[data-testid="stAlert"] li {
-    font-size: 16px !important;
-    line-height: 1.6 !important;
-}
-
-/* Sidebar */
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] button {
-    font-size: 17px !important;
-}
-
-/* Custom HTML card text */
-[data-testid="stMarkdownContainer"] span {
-    font-size: 14px !important;
-}
-
-/* Improve contrast for secondary text */
-.stApp [data-testid="stCaptionContainer"] {
-    color: #475569 !important;
-}
-
-/* Better spacing */
-.stApp [data-testid="stVerticalBlock"] {
-    gap: 1rem;
-}
-
-
-
-
-/* SENTINELAI ALERT CONTRAST FIX */
-[data-testid="stAlert"] {
-    background: #eff6ff !important;
-    background-color: #eff6ff !important;
-    border: 1px solid #bfdbfe !important;
-    border-radius: 12px !important;
-    padding: 15px 18px !important;
-}
-
-[data-testid="stAlert"] * {
-    background: transparent !important;
-    background-color: transparent !important;
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-}
-
-
-
-</style>
-""", unsafe_allow_html=True)
-
-
-
-
-# SENTINEL_CARD_VISUAL_FIX_V1
-st.markdown("""
-<style>
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #ffffff !important;
-    border: 1px solid #d7e1ee !important;
-    border-radius: 16px !important;
-    box-shadow: 0 3px 12px rgba(25,45,75,.07) !important;
-}
-.module-card, .security-module-card, .module-tile {
-    background: #ffffff !important;
-    color: #172b4d !important;
-    border: 1px solid #d7e1ee !important;
-    border-radius: 16px !important;
-    padding: 20px !important;
-    opacity: 1 !important;
-}
-.module-card *, .security-module-card *, .module-tile * {
-    color: #172b4d !important;
-    opacity: 1 !important;
-}
-.stButton > button, .stDownloadButton > button {
-    background: #ffffff !important;
-    color: #1e3a5f !important;
-    border: 1.5px solid #b8c9df !important;
-    border-radius: 11px !important;
-    min-height: 48px !important;
-    font-size: 16px !important;
-    font-weight: 700 !important;
-    opacity: 1 !important;
-}
-.stButton > button:hover {
-    background: #edf4ff !important;
-    color: #174ea6 !important;
-    border-color: #2563eb !important;
-}
-.stButton > button[kind="primary"] {
-    background: #2563eb !important;
-    color: #ffffff !important;
-    border-color: #2563eb !important;
-}
-.stButton > button:disabled {
-    background: #e9edf3 !important;
-    color: #64748b !important;
-    opacity: .8 !important;
-}
-[data-testid="stMetric"] {
-    background: #ffffff !important;
-    border: 1px solid #d7e1ee !important;
-    border-radius: 15px !important;
-    padding: 20px !important;
-}
-[data-testid="stMetricValue"] {
-    color: #14213d !important;
-    font-size: 34px !important;
-    font-weight: 800 !important;
-}
-[data-testid="stExpander"] {
-    background: #ffffff !important;
-    border: 1px solid #d7e1ee !important;
-    border-radius: 12px !important;
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-
-# FINAL HIGH-CONTRAST OVERRIDES
-st.markdown("""
-<style>
-/* Agent cards and all expanders */
-[data-testid="stExpander"] {
-    background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 10px !important;
-    overflow: hidden !important;
-}
-
-[data-testid="stExpander"] details {
-    background: #ffffff !important;
-}
-
-[data-testid="stExpander"] details > summary {
-    background: #eef4ff !important;
-    color: #172b4d !important;
-    border-bottom: 1px solid #dbe5f1 !important;
-    padding: 14px 18px !important;
-}
-
-[data-testid="stExpander"] details > summary * {
-    color: #172b4d !important;
-    opacity: 1 !important;
-}
-
-[data-testid="stExpander"] details > summary:hover {
-    background: #e2ecff !important;
-}
-
-[data-testid="stExpander"] [data-testid="stExpanderDetails"] {
-    background: #ffffff !important;
-    color: #172033 !important;
-    padding: 16px !important;
-}
-
-/* Text inside cards */
-[data-testid="stExpander"] p,
-[data-testid="stExpander"] li,
-[data-testid="stExpander"] label,
-[data-testid="stExpander"] span {
-    color: #263852 !important;
-    opacity: 1 !important;
-}
-
-/* Success, warning, error and info banners */
-[data-testid="stAlert"] {
-    background: #f1f5f9 !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 9px !important;
-}
-
-[data-testid="stAlert"] p,
-[data-testid="stAlert"] span,
-[data-testid="stAlert"] div {
-    color: #172b4d !important;
-    opacity: 1 !important;
-}
-
-/* Error banner */
-[data-testid="stAlert"][kind="error"] {
-    background: #fff1f2 !important;
-    border-color: #fecdd3 !important;
-}
-
-/* Buttons */
-.stButton > button,
-.stDownloadButton > button {
-    background: #ffffff !important;
-    color: #172b4d !important;
-    border: 1px solid #cbd5e1 !important;
-    font-weight: 650 !important;
-    opacity: 1 !important;
-}
-
-.stButton > button[kind="primary"] {
-    background: #2563eb !important;
-    color: #ffffff !important;
-    border-color: #2563eb !important;
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-
-
-# ==========================================
-# SENTINELAI PROFESSIONAL UI THEME
-# ==========================================
-
-
-
-st.markdown("""
-<style>
-:root {
-    color-scheme: light;
-}
-
-.stApp,
-[data-testid="stAppViewContainer"],
-[data-testid="stMain"],
-[data-testid="stHeader"] {
-    background: #f5f7fb !important;
-    color: #17243a !important;
-}
-
-.block-container {
-    max-width: 1750px !important;
-    padding: 2.5rem 3rem 4rem !important;
-}
-
-html, body, [class*="css"], p, label, li {
-    font-family: "Segoe UI", Arial, sans-serif !important;
-    font-size: 17px !important;
-    color: #26364d;
-}
-
-/* Main headings */
-h1 {
-    font-size: 2.5rem !important;
-    font-weight: 800 !important;
-    color: #14213d !important;
-    letter-spacing: -0.8px;
-}
-
-h2 {
-    font-size: 1.85rem !important;
-    font-weight: 750 !important;
-    color: #172b4d !important;
-}
-
-h3 {
-    font-size: 1.4rem !important;
-    font-weight: 700 !important;
-    color: #263852 !important;
-}
-
-/* Welcome area */
-.sentinel-hero {
-    background: linear-gradient(115deg, #ffffff, #edf4ff);
-    border: 1px solid #dce7f7;
-    border-radius: 18px;
-    padding: 30px 34px;
-    margin: 8px 0 28px 0;
-    box-shadow: 0 5px 18px rgba(31, 55, 90, 0.05);
-}
-
-.sentinel-hero h1 {
-    margin: 0 0 8px 0;
-    font-size: 34px !important;
-}
-
-.sentinel-hero p {
-    font-size: 18px !important;
-    color: #52647c !important;
-    margin: 0;
-}
-
-/* Captions */
-[data-testid="stCaptionContainer"] {
-    color: #64748b !important;
-    font-size: 15px !important;
-}
-
-/* Metrics */
-[data-testid="stMetric"] {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 15px !important;
-    padding: 22px !important;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.035);
-}
-
-[data-testid="stMetricLabel"] {
-    color: #64748b !important;
-    font-size: 16px !important;
-    font-weight: 600 !important;
-}
-
-[data-testid="stMetricValue"] {
-    color: #14213d !important;
-    font-size: 36px !important;
-    font-weight: 800 !important;
-}
-
-/* Navigation */
-.stTabs [data-baseweb="tab-list"] {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 7px;
-    gap: 8px;
-}
-
-.stTabs [data-baseweb="tab"] {
-    background: transparent !important;
-    color: #52647c !important;
-    border-radius: 9px !important;
-    padding: 14px 19px !important;
-    font-size: 17px !important;
-    font-weight: 700 !important;
-}
-
-.stTabs [aria-selected="true"] {
-    background: #eaf1ff !important;
-    color: #1d4ed8 !important;
-    border-bottom: 0 !important;
-}
-
-/* Buttons */
-.stButton button,
-.stDownloadButton button {
-    min-height: 48px !important;
-    border-radius: 10px !important;
-    padding: 10px 20px !important;
-    font-size: 16px !important;
-    font-weight: 700 !important;
-    border: 1px solid #d5deeb !important;
-    background: #ffffff !important;
-    color: #24364d !important;
-    transition: all 0.15s ease;
-}
-
-.stButton button:hover,
-.stDownloadButton button:hover {
-    border-color: #2563eb !important;
-    color: #1d4ed8 !important;
-}
-
-.stButton button[kind="primary"] {
-    background: #2563eb !important;
-    color: white !important;
-    border: 1px solid #2563eb !important;
-}
-
-.stButton button[kind="primary"]:hover {
-    background: #1d4ed8 !important;
-}
-
-/* Tables */
-[data-testid="stDataFrame"],
-[data-testid="stTable"] {
-    border: 1px solid #dce4ef !important;
-    border-radius: 12px !important;
-    overflow: hidden;
-}
-
-/* Expanders */
-[data-testid="stExpander"] {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 12px !important;
-    margin-bottom: 10px !important;
-}
-
-[data-testid="stExpander"] summary {
-    padding: 14px !important;
-    font-size: 16px !important;
-    font-weight: 700 !important;
-}
-
-/* Inputs */
-input, textarea {
-    font-size: 16px !important;
-    border-radius: 9px !important;
-}
-
-[data-baseweb="select"] {
-    font-size: 16px !important;
-}
-
-/* Alerts */
-[data-testid="stAlert"] {
-    border-radius: 12px !important;
-    padding: 15px 18px !important;
-    font-size: 16px !important;
-}
-
-/* Charts and sections */
-[data-testid="stPlotlyChart"] {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 14px !important;
-    padding: 12px !important;
-}
-
-hr {
-    border-color: #e2e8f0 !important;
-    margin: 28px 0 !important;
-}
-
-#MainMenu, footer {
-    visibility: hidden;
-}
-
-/* Keep content comfortable on smaller screens */
-@media (max-width: 900px) {
-    .block-container {
-        padding: 1.2rem 1rem 2rem !important;
-    }
-
-    h1 {
-        font-size: 2rem !important;
-    }
-
-    .stTabs [data-baseweb="tab"] {
-        padding: 10px !important;
-        font-size: 14px !important;
-    }
-}
-</style>
-""", unsafe_allow_html=True)
-
-
+apply_theme()
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -641,13 +94,9 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 st.markdown(
     """
     <div class="sentinel-hero">
-        <div style="font-size:64px;font-weight:900;color:#172b4d;">
-            Welcome to SentinelAI
-        </div>
-        <div style="font-size:19px;color:#52627a;margin-top:12px;">
-            Your security control centre. Monitor activity, review alerts,
-            understand threats and approve response actions.
-        </div>
+        <h1>Welcome to SentinelAI</h1>
+        <p>Your security control centre. Monitor activity, review alerts,
+        understand threats and approve response actions.</p>
     </div>
     """,
     unsafe_allow_html=True
@@ -1181,41 +630,41 @@ with modules_tab:
     st.divider()
 
 
-    # MODULE COVERAGE - REDESIGNED CARD GRID
+    # MODULE COVERAGE - DARK, HIGH-CONTRAST MODULE CARDS
     st.subheader("Security Module Coverage")
-    st.caption("Explore the eight security areas monitored by SentinelAI.")
+    st.caption("Eight security domains, with live and simulation coverage clearly separated.")
 
     module_design = {
         "Identity & Employee Security": {
-            "icon": "👤", "color": "#2563EB", "bg": "#EFF6FF",
+            "icon": "👤", "gradient": "linear-gradient(135deg,#102b4e,#176b87)",
             "description": "Employee logins, account protection and session security."
         },
         "Financial Access Security": {
-            "icon": "💳", "color": "#059669", "bg": "#ECFDF5",
+            "icon": "💳", "gradient": "linear-gradient(135deg,#064e3b,#0f766e)",
             "description": "Suspicious financial access and transaction activity."
         },
         "Data Centre Security": {
-            "icon": "🗄️", "color": "#EA580C", "bg": "#FFF7ED",
+            "icon": "🗄️", "gradient": "linear-gradient(135deg,#7c2d12,#c2410c)",
             "description": "Server access, infrastructure and data centre activity."
         },
         "Network Intelligence": {
-            "icon": "🌐", "color": "#7C3AED", "bg": "#F5F3FF",
+            "icon": "🌐", "gradient": "linear-gradient(135deg,#3b1b6b,#6d28d9)",
             "description": "Network traffic, connections and suspicious scanning."
         },
         "Endpoint & Device Security": {
-            "icon": "💻", "color": "#0891B2", "bg": "#ECFEFF",
+            "icon": "💻", "gradient": "linear-gradient(135deg,#164e63,#0e7490)",
             "description": "Device activity and endpoint-related threats."
         },
         "Cloud Security": {
-            "icon": "☁️", "color": "#D97706", "bg": "#FFFBEB",
+            "icon": "☁️", "gradient": "linear-gradient(135deg,#713f12,#b45309)",
             "description": "Cloud access and suspicious cloud operations."
         },
         "Application & API Security": {
-            "icon": "⚙️", "color": "#DB2777", "bg": "#FDF2F8",
+            "icon": "⚙️", "gradient": "linear-gradient(135deg,#831843,#be185d)",
             "description": "Application activity and API access monitoring."
         },
         "Data Loss & Insider Threats": {
-            "icon": "🛡️", "color": "#DC2626", "bg": "#FEF2F2",
+            "icon": "🛡️", "gradient": "linear-gradient(135deg,#7f1d1d,#b91c1c)",
             "description": "Unusual data transfers and insider-risk activity."
         }
     }
@@ -1224,73 +673,28 @@ with modules_tab:
 
     for index, (module_name, status) in enumerate(MODULES):
         count_rows = module_summary.loc[
-            module_summary["Module"] == module_name,
-            "Incidents"
+            module_summary["Module"] == module_name, "Incidents"
         ]
-
         count = int(count_rows.iloc[0]) if not count_rows.empty else 0
-
-        design = module_design.get(module_name, {
-            "icon": "🔐",
-            "color": "#2563EB",
-            "bg": "#EFF6FF",
-            "description": "Security monitoring and threat detection."
-        })
-
-        accent = design["color"]
-        background = design["bg"]
-        icon = design["icon"]
-        description = design["description"]
-
-        if status == "LIVE":
-            badge_text = "● LIVE SOURCE"
-            badge_bg = "#DCFCE7"
-            badge_color = "#166534"
-        else:
-            badge_text = "● SIMULATION"
-            badge_bg = "#DBEAFE"
-            badge_color = "#1D4ED8"
+        design = module_design[module_name]
+        is_live = status == "LIVE"
+        badge_text = "● LIVE SOURCE" if is_live else "● SIMULATION READY"
+        safe_name = html.escape(module_name)
+        safe_description = html.escape(design["description"])
 
         card_html = f"""
-        <div style="
-            background:linear-gradient(135deg, #FFFFFF 0%, {background} 100%);
-            border:1px solid #DCE4EF;
-            border-top:5px solid {accent};
-            border-radius:16px;
-            padding:21px;
-            min-height:205px;
-            margin-bottom:18px;
-            box-shadow:0 4px 14px rgba(15,23,42,0.07);
-        ">
-            <div style="display:flex;justify-content:space-between;
-                align-items:center;gap:10px;">
-                <div style="font-size:30px;">{icon}</div>
-                <span style="background:{badge_bg};color:{badge_color};
-                    border-radius:20px;padding:7px 11px;
-                    font-size:10px;font-weight:800;letter-spacing:.5px;">
-                    {badge_text}
-                </span>
+        <section class="module-grid-card" style="background:{design['gradient']};">
+            <div class="module-top">
+                <span class="module-icon">{design['icon']}</span>
+                <span class="module-status">{badge_text}</span>
             </div>
-            <div style="font-size:17px;font-weight:750;color:#172B4D;
-                margin-top:17px;line-height:1.35;">
-                {module_name}
+            <div class="module-name">{safe_name}</div>
+            <div class="module-description">{safe_description}</div>
+            <div class="module-count">{count}
+                <small> incidents recorded</small>
             </div>
-            <div style="font-size:13px;color:#52627A;
-                margin-top:7px;line-height:1.5;min-height:39px;">
-                {description}
-            </div>
-            <div style="display:flex;align-items:baseline;gap:7px;
-                margin-top:13px;">
-                <span style="font-size:29px;font-weight:850;color:{accent};">
-                    {count}
-                </span>
-                <span style="font-size:12px;color:#64748B;font-weight:600;">
-                    incidents detected
-                </span>
-            </div>
-        </div>
+        </section>
         """
-
         with module_columns[index % 2]:
             st.markdown(card_html, unsafe_allow_html=True)
 
