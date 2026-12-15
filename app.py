@@ -618,6 +618,80 @@ sessions = get_data("""
 """)
 
 
+
+# ==========================================
+# ENTERPRISE SOC SIDEBAR
+# ==========================================
+st.markdown("""
+<style>
+/* Enterprise SOC layout refinements */
+.block-container { max-width: 1780px !important; padding-top: 1.35rem !important; }
+[data-testid="stSidebar"] {
+    background: #0b1523 !important;
+    border-right: 1px solid #263b55 !important;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color:#dce9f8 !important; }
+.soc-brand {
+    padding: 8px 4px 22px;
+    border-bottom: 1px solid #263b55;
+    margin-bottom: 18px;
+}
+.soc-brand-mark {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:38px; height:38px; border-radius:11px;
+    background:linear-gradient(135deg,#1674d1,#0d9bb4);
+    color:#fff !important; font-size:20px; font-weight:900;
+    margin-right:10px; vertical-align:middle;
+}
+.soc-brand-name { color:#f4f8ff !important; font-size:22px; font-weight:850; vertical-align:middle; }
+.soc-brand-sub { color:#8fa8c3 !important; font-size:10px; letter-spacing:1.3px; margin:9px 0 0 2px; }
+.soc-side-label {
+    color:#7892ae !important; font-size:10px; font-weight:800;
+    letter-spacing:1.3px; margin:18px 0 8px;
+}
+.soc-side-item {
+    color:#d5e4f5 !important; background:#142238;
+    border:1px solid #263b55; border-radius:9px;
+    padding:10px 12px; margin:6px 0; font-size:13px; font-weight:650;
+}
+.soc-side-item.active {
+    background:#1b3b5e; border-color:#2b78b8;
+    color:#ffffff !important;
+}
+.soc-side-status {
+    margin-top:20px; padding:12px; border-radius:10px;
+    background:#10352f; border:1px solid #217e69;
+    color:#8af0c8 !important; font-size:12px;
+}
+.soc-page-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.soc-section-caption { color:#91a8c2 !important; font-size:12px; letter-spacing:.08em; font-weight:750; }
+[data-testid="stMetric"] { min-height:112px; }
+[data-testid="stMetric"]:nth-child(1) { border-top:3px solid #55a6ff !important; }
+@media (max-width: 900px) {
+    .soc-brand-name { font-size:19px; }
+}
+</style>
+""", unsafe_allow_html=True)
+
+with st.sidebar:
+    st.markdown("""
+    <div class="soc-brand">
+      <span class="soc-brand-mark">S</span><span class="soc-brand-name">SentinelAI</span>
+      <div class="soc-brand-sub">SECURITY OPERATIONS CENTRE</div>
+    </div>
+    <div class="soc-side-label">WORKSPACE</div>
+    <div class="soc-side-item active">▦ &nbsp; Security Dashboard</div>
+    <div class="soc-side-item">◈ &nbsp; Protection Areas</div>
+    <div class="soc-side-item">⚑ &nbsp; Incident Centre</div>
+    <div class="soc-side-item">⌁ &nbsp; Practice Lab</div>
+    <div class="soc-side-item">▤ &nbsp; Reports & Intelligence</div>
+    <div class="soc-side-label">SYSTEM</div>
+    <div class="soc-side-item">◎ &nbsp; Employee Monitoring</div>
+    <div class="soc-side-item">⌘ &nbsp; AI Agent Activity</div>
+    <div class="soc-side-status">● &nbsp; Local monitoring services initialized</div>
+    """, unsafe_allow_html=True)
+    st.caption("Use the workspace tabs to open each operational area.")
+
 # ==========================================
 # NAVIGATION
 # ==========================================
@@ -638,90 +712,127 @@ overview_tab, modules_tab, incidents_tab, simulation_tab, reports_tab, ai_tab = 
 
 with overview_tab:
 
-    st.header("Security Overview")
+    st.markdown('<div class="soc-section-caption">SECURITY OPERATIONS / OVERVIEW</div>', unsafe_allow_html=True)
+    st.header("Security Dashboard")
+    st.caption("Live application events and recorded incident activity. Simulated events are labelled separately.")
 
     total = len(incidents)
+    critical = int((incidents["Severity"] == "CRITICAL").sum()) if total else 0
+    high = int((incidents["Severity"] == "HIGH").sum()) if total else 0
+    pending_approval = int((incidents["Status"] == "AWAITING_APPROVAL").sum()) if total else 0
+    active_sessions = int((sessions["Active"] == 1).sum()) if not sessions.empty else 0
+    live_count = int((incidents["Source"] == "LIVE").sum()) if total else 0
+    simulated_count = int((incidents["Source"] == "SIMULATED").sum()) if total else 0
 
-    critical = (
-        int((incidents["Severity"] == "CRITICAL").sum())
-        if total else 0
+    metric_cols = st.columns(4, gap="medium")
+    metric_cols[0].metric("Total Alerts", f"{total:,}")
+    metric_cols[1].metric("Critical Severity", f"{critical:,}")
+    metric_cols[2].metric("High Severity", f"{high:,}")
+    metric_cols[3].metric("Awaiting Approval", f"{pending_approval:,}")
+
+    st.markdown(
+        f'<div class="soc-section-caption" style="margin:10px 0 18px;">'
+        f'LIVE EVENTS: {live_count:,} &nbsp; • &nbsp; SIMULATED EVENTS: {simulated_count:,} '
+        f'&nbsp; • &nbsp; ACTIVE EMPLOYEE SESSIONS: {active_sessions:,}</div>',
+        unsafe_allow_html=True
     )
 
-    high = (
-        int((incidents["Severity"] == "HIGH").sum())
-        if total else 0
-    )
+    chart_left, chart_mid, chart_right = st.columns([1.05, 1.05, 1], gap="medium")
 
-    active_sessions = (
-        int((sessions["Active"] == 1).sum())
-        if not sessions.empty else 0
-    )
+    with chart_left:
+        with st.container(border=True):
+            st.subheader("Alerts by Severity")
+            if total:
+                severity_order = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+                severity_data = (
+                    incidents["Severity"].value_counts()
+                    .reindex(severity_order, fill_value=0)
+                    .rename_axis("Severity").reset_index(name="Alerts")
+                )
+                fig = px.bar(
+                    severity_data, x="Severity", y="Alerts", color="Severity",
+                    category_orders={"Severity": severity_order},
+                    color_discrete_map={
+                        "CRITICAL": "#ef5350", "HIGH": "#f28c45",
+                        "MEDIUM": "#e8b547", "LOW": "#4d91df"
+                    }, template="plotly_dark"
+                )
+                fig.update_layout(showlegend=False, height=285, margin=dict(l=8,r=8,t=12,b=8))
+                st.plotly_chart(style_plotly_chart(fig), use_container_width=True)
+            else:
+                st.info("No incidents recorded yet.")
 
-    live_count = (
-        int((incidents["Source"] == "LIVE").sum())
-        if total else 0
-    )
+    with chart_mid:
+        with st.container(border=True):
+            st.subheader("Incident Activity")
+            if total and "Created" in incidents.columns:
+                trend = incidents.copy()
+                trend["Day"] = pd.to_datetime(trend["Created"], errors="coerce").dt.strftime("%b %d")
+                trend = trend.dropna(subset=["Day"])
+                if not trend.empty:
+                    trend_data = trend.groupby(["Day", "Source"]).size().reset_index(name="Alerts")
+                    fig = px.line(
+                        trend_data, x="Day", y="Alerts", color="Source",
+                        markers=True, template="plotly_dark",
+                        color_discrete_map={"LIVE": "#55a6ff", "SIMULATED": "#d77bea"}
+                    )
+                    fig.update_layout(height=285, margin=dict(l=8,r=8,t=12,b=8), legend_title_text="")
+                    st.plotly_chart(style_plotly_chart(fig), use_container_width=True)
+                else:
+                    st.info("Incident timestamps are not available.")
+            else:
+                st.info("Incident activity will appear here.")
 
-    simulated_count = (
-        int((incidents["Source"] == "SIMULATED").sum())
-        if total else 0
-    )
-
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric("Total Incidents", total)
-    c2.metric("Critical Incidents", critical)
-    c3.metric("High Risk Incidents", high)
-    c4.metric("Active Sessions", active_sessions)
+    with chart_right:
+        with st.container(border=True):
+            st.subheader("Top Affected Accounts")
+            if total and "Account" in incidents.columns:
+                top_accounts = (
+                    incidents["Account"].fillna("Unknown").value_counts()
+                    .head(5).rename_axis("Account").reset_index(name="Alerts")
+                )
+                fig = px.bar(
+                    top_accounts, x="Alerts", y="Account", orientation="h",
+                    template="plotly_dark", color="Alerts",
+                    color_continuous_scale=["#24547a", "#54c4df"]
+                )
+                fig.update_layout(height=285, margin=dict(l=8,r=8,t=12,b=8), coloraxis_showscale=False)
+                st.plotly_chart(style_plotly_chart(fig), use_container_width=True)
+            else:
+                st.info("No affected accounts to display.")
 
     st.divider()
+    recent_col, session_col = st.columns([1.35, 1], gap="medium")
 
-    c1, c2 = st.columns(2)
+    with recent_col:
+        with st.container(border=True):
+            st.subheader("Recent Security Incidents")
+            if total:
+                display_cols = [
+                    col for col in ["Incident_ID", "Account", "Activity", "Risk", "Severity", "Status", "Source", "Created"]
+                    if col in incidents.columns
+                ]
+                st.dataframe(incidents[display_cols].head(10), use_container_width=True, hide_index=True)
+            else:
+                st.info("No security incidents recorded yet.")
 
-    c1.metric("Live Incidents", live_count)
-    c2.metric("Simulated Incidents", simulated_count)
+    with session_col:
+        with st.container(border=True):
+            st.subheader("Employee Sessions")
+            if not sessions.empty:
+                st.dataframe(sessions.head(10), use_container_width=True, hide_index=True)
+            else:
+                st.info("No employee sessions recorded.")
 
-    st.subheader("Incident Severity Distribution")
-
-    if total:
-
-        chart = incidents["Severity"].value_counts().reset_index()
-        chart.columns = ["Severity", "Count"]
-
-        fig = px.pie(
-            chart,
-            names="Severity",
-            values="Count",
-            hole=0.55,
-            template="plotly_dark"
-            )
-        fig = style_plotly_chart(fig)
-        st.plotly_chart(fig, use_container_width=True)
-
-
-    else:
-        st.info("No security incidents recorded yet.")
-
-    st.divider()
-
-    st.subheader("Recent Security Events")
-
-    st.dataframe(
-        events.head(15),
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.subheader("Active Employee Sessions")
-
-    st.dataframe(
-        sessions,
-        use_container_width=True,
-        hide_index=True
-    )
+    with st.expander("Recent raw security events"):
+        if not events.empty:
+            st.dataframe(events.head(15), use_container_width=True, hide_index=True)
+        else:
+            st.info("No security events recorded yet.")
 
 
-# ==========================================
+
+
 # 2. SECURITY MODULES
 # ==========================================
 
