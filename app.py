@@ -1,26 +1,58 @@
 import html
 
+
 def style_plotly_chart(fig):
+    """Apply consistent enterprise dark styling to all Plotly charts."""
+
     fig.update_layout(
         template="plotly_dark",
-        font=dict(family="Arial", size=13, color="#F1F5F9"),
-        title_font=dict(color="#F8FAFC", size=17),
-        legend=dict(font=dict(color="#F1F5F9"))
+        paper_bgcolor="#101B2B",
+        plot_bgcolor="#101B2B",
+        font=dict(
+            family="Arial",
+            size=14,
+            color="#F1F5F9"
+        ),
+        title_font=dict(
+            family="Arial",
+            size=18,
+            color="#FFFFFF"
+        ),
+        legend=dict(
+            font=dict(color="#E2E8F0", size=12),
+            bgcolor="rgba(16,27,43,0.85)",
+            borderwidth=0
+        ),
+        margin=dict(l=45, r=25, t=45, b=45),
+        hoverlabel=dict(
+            bgcolor="#1E3550",
+            font_color="#FFFFFF",
+            font_size=13
+        )
     )
 
     fig.update_xaxes(
-        title_font=dict(color="#E2E8F0"),
-        tickfont=dict(color="#CBD5E1"),
-        gridcolor="#334155"
+        title_font=dict(color="#F1F5F9", size=13),
+        tickfont=dict(color="#E2E8F0", size=12),
+        gridcolor="#30445D",
+        linecolor="#526780",
+        zerolinecolor="#526780",
+        showgrid=True,
+        automargin=True
     )
 
     fig.update_yaxes(
-        title_font=dict(color="#E2E8F0"),
-        tickfont=dict(color="#CBD5E1"),
-        gridcolor="#334155"
+        title_font=dict(color="#F1F5F9", size=13),
+        tickfont=dict(color="#E2E8F0", size=12),
+        gridcolor="#30445D",
+        linecolor="#526780",
+        zerolinecolor="#526780",
+        showgrid=True,
+        automargin=True
     )
 
     return fig
+
 
 def render_agent_result(agent_name, result):
     if not isinstance(result, dict):
